@@ -1,0 +1,178 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>五种排序算法的 C++ 实现与比较 · 李垚璐 · Yaolu Li</title><meta name="description" content="李垚璐的编程笔记《五种排序算法的 C++ 实现与比较》，首发于 CSDN。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/csdn/144112386/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="五种排序算法的 C++ 实现与比较 · 李垚璐 · Yaolu Li"><meta property="og:description" content="李垚璐的编程笔记《五种排序算法的 C++ 实现与比较》，首发于 CSDN。"><meta property="og:url" content="https://maobaipro.github.io/blog/csdn/144112386/"><link rel="stylesheet" href="/_astro/_page_.FK7p_f-M.css" />
+<style>.contents[data-astro-cid-rxkyqzdw]{margin-bottom:2rem;font-size:.95rem;color:var(--accent)}summary[data-astro-cid-rxkyqzdw]{cursor:pointer;font-weight:600}.contents[data-astro-cid-rxkyqzdw] nav[data-astro-cid-rxkyqzdw]{display:grid;gap:.3rem;padding:.7rem 0 0;border-left:2px solid var(--line)}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw]{padding-left:1rem;overflow-wrap:anywhere}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw].nested{padding-left:2rem;font-size:.91rem}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw]:hover{text-decoration:underline}
+</style>
+<link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
+<link rel="stylesheet" href="/_astro/_slug_.yuhQXBlN.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/#csdn" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> CSDN 笔记</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>五种排序算法的 C++ 实现与比较</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2024-11-28T07:18:01.000Z" data-astro-cid-gjtny2mx>2024/11/28</time> <a class="original" href="https://blog.csdn.net/2402_86273932/article/details/144112386" data-astro-cid-gjtny2mx>CSDN 原文 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M5 19 19 5M6 5h13v13"></path> </svg></a>    </div> </header>  <div class="post-body prose max-w-none manuscript" data-astro-cid-gjtny2mx> <details class="contents not-prose" data-astro-cid-rxkyqzdw> <summary data-astro-cid-rxkyqzdw>文章目录</summary> <nav aria-label="文章目录" data-astro-cid-rxkyqzdw> <a href="#１冒泡排序" data-astro-cid-rxkyqzdw>１.冒泡排序</a><a href="#2插入排序" data-astro-cid-rxkyqzdw>2.插入排序</a><a href="#３选择排序" data-astro-cid-rxkyqzdw>３.选择排序</a><a href="#4快速排序" data-astro-cid-rxkyqzdw>4.快速排序</a><a href="#5-归并排序" data-astro-cid-rxkyqzdw>5. 归并排序</a><a href="#时间复杂度" data-astro-cid-rxkyqzdw>时间复杂度：</a><a href="#稳定性" data-astro-cid-rxkyqzdw>稳定性</a> </nav> </details><h2 id="１冒泡排序">１.冒泡排序</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">void</span><span style="color:#B392F0"> bubblesort</span><span style="color:#E1E4E8">(</span><span style="color:#B392F0">vector</span><span style="color:#E1E4E8">&#x3C;</span><span style="color:#F97583">int</span><span style="color:#E1E4E8">></span><span style="color:#F97583">&#x26;</span><span style="color:#FFAB70"> arr</span><span style="color:#E1E4E8">){</span></span>
+<span class="line"><span style="color:#F97583">    int</span><span style="color:#E1E4E8"> temp </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 0</span><span style="color:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#F97583">    int</span><span style="color:#E1E4E8"> len </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr.</span><span style="color:#B392F0">size</span><span style="color:#E1E4E8">();</span><span style="color:#6A737D">// 获取数组长度</span></span>
+<span class="line"><span style="color:#F97583">    for</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 0</span><span style="color:#E1E4E8"> ; i </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> len ; i</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">){</span></span>
+<span class="line"><span style="color:#F97583">        for</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#E1E4E8"> j </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 0</span><span style="color:#E1E4E8"> ; j </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> len </span><span style="color:#F97583">-</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">-</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">; j</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">){</span></span>
+<span class="line"><span style="color:#F97583">            if</span><span style="color:#E1E4E8">(arr[j</span><span style="color:#F97583">+</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> arr[j]){</span></span>
+<span class="line"><span style="color:#E1E4E8">                temp </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[j];</span></span>
+<span class="line"><span style="color:#E1E4E8">                arr[j] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[j </span><span style="color:#F97583">+</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">];</span></span>
+<span class="line"><span style="color:#E1E4E8">                arr[j</span><span style="color:#F97583">+</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> temp;</span></span>
+<span class="line"><span style="color:#E1E4E8">            }</span></span>
+<span class="line"><span style="color:#E1E4E8">        }</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<blockquote>
+<p><strong>比较相邻的元素，然后如果左边大于右边则交换位置。（相当于每次循环都把最大的数一到数组后面）</strong></p>
+</blockquote>
+<h2 id="2插入排序">2.插入排序</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">void</span><span style="color:#B392F0"> insert_sort</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#FFAB70"> arr</span><span style="color:#E1E4E8">[], </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> length</span><span style="color:#E1E4E8">){</span></span>
+<span class="line"><span style="color:#F97583">    int</span><span style="color:#E1E4E8"> temp </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 0</span><span style="color:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#F97583">    for</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">; i </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> length; i</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">){</span><span style="color:#6A737D"> // 从第二个元素开始</span></span>
+<span class="line"><span style="color:#6A737D">        // 内层循环，与前面排好序的数据进行比较</span></span>
+<span class="line"><span style="color:#F97583">        for</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#E1E4E8"> j </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> i; j </span><span style="color:#F97583">></span><span style="color:#79B8FF"> 0</span><span style="color:#E1E4E8">; j</span><span style="color:#F97583">--</span><span style="color:#E1E4E8">){</span></span>
+<span class="line"><span style="color:#6A737D">            // 如果前面的数大于后面的数就交换</span></span>
+<span class="line"><span style="color:#F97583">            if</span><span style="color:#E1E4E8">(arr[j] </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> arr[j </span><span style="color:#F97583">-</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">]){</span></span>
+<span class="line"><span style="color:#E1E4E8">                temp </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[j];</span></span>
+<span class="line"><span style="color:#E1E4E8">                arr[j] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[j </span><span style="color:#F97583">-</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">];</span></span>
+<span class="line"><span style="color:#E1E4E8">                arr[j </span><span style="color:#F97583">-</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> temp;</span></span>
+<span class="line"><span style="color:#E1E4E8">            }</span></span>
+<span class="line"><span style="color:#F97583">            else</span><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#6A737D">                //如果不小于，说明插入完毕，退出内层循环</span></span>
+<span class="line"><span style="color:#F97583">                break</span><span style="color:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#E1E4E8">            }</span></span>
+<span class="line"><span style="color:#E1E4E8">        }</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<blockquote>
+<p><strong>从第二个元素开始，与前面已经排好了的数进行比较，如果前面的数大于后面的数就进行交换</strong></p>
+</blockquote>
+<h2 id="３选择排序">３.选择排序</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">void</span><span style="color:#B392F0"> select_sort</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#FFAB70"> arr</span><span style="color:#E1E4E8">[],</span><span style="color:#F97583">int</span><span style="color:#FFAB70"> len</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#F97583">    for</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 0</span><span style="color:#E1E4E8"> ; i </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> len ; i</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">){</span></span>
+<span class="line"><span style="color:#6A737D">        //假设当前未排序部分的第一个元素是最小值</span></span>
+<span class="line"><span style="color:#F97583">        int</span><span style="color:#E1E4E8"> minIndex </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> i;  </span></span>
+<span class="line"><span style="color:#F97583">        for</span><span style="color:#E1E4E8"> (</span><span style="color:#F97583">int</span><span style="color:#E1E4E8"> j </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">+</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">; j </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> len ; j</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">){</span></span>
+<span class="line"><span style="color:#6A737D">            //找到当前未排序部分的最小值的下标</span></span>
+<span class="line"><span style="color:#F97583">            if</span><span style="color:#E1E4E8">(arr[j] </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> arr[minIndex]){</span></span>
+<span class="line"><span style="color:#E1E4E8">                minIndex </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> j;</span></span>
+<span class="line"><span style="color:#E1E4E8">            }</span></span>
+<span class="line"><span style="color:#E1E4E8">        }</span></span>
+<span class="line"><span style="color:#6A737D">        //将找到的最小值放到未排序数组部分的最前端</span></span>
+<span class="line"><span style="color:#F97583">        if</span><span style="color:#E1E4E8">(minIndex </span><span style="color:#F97583">!=</span><span style="color:#E1E4E8"> i) {</span></span>
+<span class="line"><span style="color:#F97583">            int</span><span style="color:#E1E4E8"> temp </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[i];</span></span>
+<span class="line"><span style="color:#E1E4E8">            arr[i] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[minIndex];</span></span>
+<span class="line"><span style="color:#E1E4E8">            arr[minIndex] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> temp;</span></span>
+<span class="line"><span style="color:#E1E4E8">        }</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<blockquote>
+<p><strong>假设当前未排序部分的第一个元素为最小值，通过遍历数组找到未排序部分的最小值，放到未排序数组部分的最前端。</strong></p>
+</blockquote>
+<h2 id="4快速排序">4.快速排序</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">int</span><span style="color:#B392F0"> partition</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#FFAB70"> arr</span><span style="color:#E1E4E8">[] , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> low</span><span style="color:#E1E4E8"> , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> high</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#F97583">    int</span><span style="color:#E1E4E8"> pivot </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[low];</span><span style="color:#6A737D"> // 选择首元素为比较点</span></span>
+<span class="line"><span style="color:#F97583">    while</span><span style="color:#E1E4E8">(low </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> high){</span></span>
+<span class="line"><span style="color:#6A737D">        // 从右向左找到第一个小于枢轴的元素</span></span>
+<span class="line"><span style="color:#F97583">        while</span><span style="color:#E1E4E8">(low </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> high </span><span style="color:#F97583">&#x26;&#x26;</span><span style="color:#E1E4E8"> arr[high] </span><span style="color:#F97583">></span><span style="color:#E1E4E8"> pivot){</span></span>
+<span class="line"><span style="color:#E1E4E8">            high</span><span style="color:#F97583">--</span><span style="color:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#E1E4E8">        }</span></span>
+<span class="line"><span style="color:#E1E4E8">        arr[low] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[high];</span><span style="color:#6A737D">// 把小于等于枢轴的元素放到左边</span></span>
+<span class="line"><span style="color:#6A737D">        // 从左向右找到第一个大于等于枢轴的元素</span></span>
+<span class="line"><span style="color:#F97583">        while</span><span style="color:#E1E4E8">( low </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> high </span><span style="color:#F97583">&#x26;&#x26;</span><span style="color:#E1E4E8"> arr[low] </span><span style="color:#F97583">&#x3C;=</span><span style="color:#E1E4E8"> pivot){</span></span>
+<span class="line"><span style="color:#E1E4E8">            low</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#E1E4E8">        }</span></span>
+<span class="line"><span style="color:#E1E4E8">        arr[high] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[low];</span><span style="color:#6A737D">//把大于等于枢轴的元素放到右边</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#6A737D">    //当low == high 时跳出循环，high == low ==　基准点所在的位置</span></span>
+<span class="line"><span style="color:#E1E4E8">    arr[low] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pivot;</span></span>
+<span class="line"><span style="color:#F97583">    return</span><span style="color:#E1E4E8"> low;</span><span style="color:#6A737D">//返回基准点所在的那个位置</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F97583">void</span><span style="color:#B392F0"> quick_sort</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#FFAB70"> arr</span><span style="color:#E1E4E8">[] , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> low</span><span style="color:#E1E4E8"> , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> high</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#F97583">    if</span><span style="color:#E1E4E8">(low </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> high){</span></span>
+<span class="line"><span style="color:#F97583">        int</span><span style="color:#E1E4E8"> pivotpos </span><span style="color:#F97583">=</span><span style="color:#B392F0"> partition</span><span style="color:#E1E4E8">(arr,low,high);</span></span>
+<span class="line"><span style="color:#B392F0">        quick_sort</span><span style="color:#E1E4E8">(arr, low , pivotpos </span><span style="color:#F97583">-</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">);</span><span style="color:#6A737D">// 递归处理左半部分</span></span>
+<span class="line"><span style="color:#B392F0">        quick_sort</span><span style="color:#E1E4E8">(arr, pivotpos </span><span style="color:#F97583">+</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8"> , high);</span><span style="color:#6A737D">// 递归处理右半部分</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<blockquote>
+<p><strong>首先将数组分为左右俩半部分，以首个元素为枢轴，从右向左找到第一个小于枢轴的元素，把小于等于枢轴的元素放到左边，把大于枢轴的元素放到右边.</strong></p>
+<p><strong>之后对分完区后的左右俩部分分别选出第一个元素作为枢轴，小于等于枢轴的放左边，大于枢轴的放右边，之后再进行下一轮递归，直到分区产生的数组只有一个元素在里面，即low == high时完成排序</strong></p>
+<p><strong>用到了分治的思想，以一个数为基准，把数组分为一边大、一边小，然后再分别对左、右两个数组进行相同操作，直到子数组为1。</strong></p>
+</blockquote>
+<blockquote>
+<p>具体例子：</p>
+<p>由于该算法比较晦涩难懂，举例子来说明一下算法过程（先简单查阅下面代码再来一一对应例子的步骤比较好理解）。</p>
+<p>index： 0 1 2 3 4 5 6 7 8 9</p>
+<p>数组： 6 1 2 5 9 3 4 7 10 8</p>
+<p>step1）取6为基准值，将６作为枢轴　</p>
+<p>数组转变成 　６和</p>
+<p>[ ] 1 2 5 9 3 4 7 10 8</p>
+<p>// 从右向左找到第一个小于枢轴的元素,找到之后便把其放到arr[low]的位置，这时候arr[high]的位置空了出来</p>
+<p>[4] 1 2 5 9 3 [ ] 7 10 8</p>
+<p>// 从左向右找到第一个大于等于枢轴的元素,找到之后把其放到arr[high]的位置，这时候arr[low]再次空了出来</p>
+<p>4 1 2 5 [ ] 3 [9] 7 10 8</p>
+<p>按上面的方式依次寻找，最终能把比枢轴分为左右俩部分,最后再将枢轴放入最后空缺的那个位置.</p>
+<p>之后再利用递归，将左右俩测分好的区进行下一轮的排序.</p>
+</blockquote>
+<h2 id="5-归并排序">5. 归并排序</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">using</span><span style="color:#F97583"> namespace</span><span style="color:#B392F0"> std</span><span style="color:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#6A737D">//将数组进行归并</span></span>
+<span class="line"><span style="color:#F97583">void</span><span style="color:#B392F0"> merge</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#FFAB70"> arr</span><span style="color:#E1E4E8">[] , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> temparr</span><span style="color:#E1E4E8">[] , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> left</span><span style="color:#E1E4E8"> , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> middle</span><span style="color:#E1E4E8"> , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> right</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#F97583">    int</span><span style="color:#E1E4E8"> l_pos </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> left;</span><span style="color:#6A737D">//左起始点</span></span>
+<span class="line"><span style="color:#F97583">    int</span><span style="color:#E1E4E8"> r_pos </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> middle </span><span style="color:#F97583">+</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">;</span><span style="color:#6A737D">//右起始点</span></span>
+<span class="line"><span style="color:#F97583">    int</span><span style="color:#E1E4E8"> pos </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> left;</span><span style="color:#6A737D">//辅助数组标记点</span></span>
+<span class="line"><span style="color:#F97583">    while</span><span style="color:#E1E4E8"> (l_pos </span><span style="color:#F97583">&#x3C;=</span><span style="color:#E1E4E8"> middle </span><span style="color:#F97583">&#x26;&#x26;</span><span style="color:#E1E4E8"> r_pos </span><span style="color:#F97583">&#x3C;=</span><span style="color:#E1E4E8"> right){</span></span>
+<span class="line"><span style="color:#6A737D">        //有序数组左右俩测，哪边更小，哪边先放左边。</span></span>
+<span class="line"><span style="color:#F97583">        if</span><span style="color:#E1E4E8"> (arr[r_pos] </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> arr[l_pos]){</span></span>
+<span class="line"><span style="color:#E1E4E8">            temparr[pos</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[r_pos</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">];</span></span>
+<span class="line"><span style="color:#E1E4E8">        }</span></span>
+<span class="line"><span style="color:#F97583">        else</span><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#E1E4E8">            temparr[pos</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[l_pos</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">];</span></span>
+<span class="line"><span style="color:#E1E4E8">        }</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#6A737D">    //将剩余的有序数组放入辅助数组中</span></span>
+<span class="line"><span style="color:#F97583">    while</span><span style="color:#E1E4E8"> (l_pos </span><span style="color:#F97583">&#x3C;=</span><span style="color:#E1E4E8"> middle){</span></span>
+<span class="line"><span style="color:#E1E4E8">            temparr[pos</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[l_pos</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">];</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#F97583">    while</span><span style="color:#E1E4E8"> (r_pos </span><span style="color:#F97583">&#x3C;=</span><span style="color:#E1E4E8"> right){</span></span>
+<span class="line"><span style="color:#E1E4E8">            temparr[pos</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> arr[r_pos</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">];</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#6A737D">    //将辅助数组中的有序数组复制到原本的数组之中</span></span>
+<span class="line"><span style="color:#F97583">    for</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> left; i  </span><span style="color:#F97583">&#x3C;=</span><span style="color:#E1E4E8"> right ; i</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">){</span></span>
+<span class="line"><span style="color:#E1E4E8">        arr[left] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> temparr[left];</span></span>
+<span class="line"><span style="color:#E1E4E8">        left</span><span style="color:#F97583">++</span><span style="color:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#6A737D">//将数组进行划分</span></span>
+<span class="line"><span style="color:#F97583">void</span><span style="color:#B392F0"> msort</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#FFAB70"> arr</span><span style="color:#E1E4E8">[] , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> temparr</span><span style="color:#E1E4E8">[] , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> left</span><span style="color:#E1E4E8"> , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> right</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#E1E4E8">    </span></span>
+<span class="line"><span style="color:#F97583">    if</span><span style="color:#E1E4E8">(left </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> right)</span><span style="color:#6A737D">//如果数组中含有多个元素</span></span>
+<span class="line"><span style="color:#E1E4E8">    {</span></span>
+<span class="line"><span style="color:#F97583">        int</span><span style="color:#E1E4E8"> middle </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> (right </span><span style="color:#F97583">-</span><span style="color:#E1E4E8"> left) </span><span style="color:#F97583">/</span><span style="color:#79B8FF"> 2</span><span style="color:#F97583"> +</span><span style="color:#E1E4E8"> left;</span></span>
+<span class="line"><span style="color:#6A737D">        //将数组进行划分</span></span>
+<span class="line"><span style="color:#B392F0">        msort</span><span style="color:#E1E4E8">(arr , temparr , left , middle);</span><span style="color:#6A737D">//递归划分左半区</span></span>
+<span class="line"><span style="color:#B392F0">        msort</span><span style="color:#E1E4E8">(arr , temparr , middle </span><span style="color:#F97583">+</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8"> , right);</span><span style="color:#6A737D">//递归划分右半区</span></span>
+<span class="line"><span style="color:#B392F0">        merge</span><span style="color:#E1E4E8">(arr , temparr , left , middle , right);</span><span style="color:#6A737D">//归并</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D">//归并排序入口</span></span>
+<span class="line"><span style="color:#F97583">void</span><span style="color:#B392F0"> merge_sort</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">int</span><span style="color:#FFAB70"> arr</span><span style="color:#E1E4E8">[] , </span><span style="color:#F97583">int</span><span style="color:#FFAB70"> n</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#F97583">    int</span><span style="color:#F97583"> *</span><span style="color:#E1E4E8">temparr </span><span style="color:#F97583">=</span><span style="color:#F97583"> new</span><span style="color:#F97583"> int</span><span style="color:#E1E4E8">[n];</span></span>
+<span class="line"><span style="color:#F97583">    if</span><span style="color:#E1E4E8"> (temparr){</span></span>
+<span class="line"><span style="color:#B392F0">        msort</span><span style="color:#E1E4E8">(arr,temparr,</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">,n</span><span style="color:#F97583">-</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">);</span></span>
+<span class="line"><span style="color:#F97583">         delete[]</span><span style="color:#E1E4E8"> temparr;</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">    </span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<h2 id="时间复杂度">时间复杂度：</h2>
+<blockquote>
+<h4 id="插入冒泡选择快速归并">插入=冒泡=选择>快速=归并</h4>
+</blockquote>
+<h2 id="稳定性">稳定性</h2>
+<blockquote>
+<p><strong>冒泡排序，插入排序，归并排序较稳定</strong></p>
+<p><strong>选择排序，快速排序较不稳定</strong></p>
+</blockquote>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2026 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="/rss.xml">RSS</a> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html>  

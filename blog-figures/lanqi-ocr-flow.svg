@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 688" width="640" height="688" role="img" aria-labelledby="title desc" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+  <title id="title">蓝岐医童的拍照录入流程</title>
+  <desc id="desc">拍照识别并修正文字后，点击智能提取药品。批量添加时每一条都要单独确认。第一条保存成功才会打开第二条，取消第二条也不影响第一条。</desc>
+  <defs>
+    <marker id="head" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6Z" fill="#37715a"/></marker>
+  </defs>
+  <path fill="#f7faf6" d="M0 0h640v688H0z"/>
+  <g fill="white" stroke="#c9d9ce" stroke-width="1.5">
+    <rect x="30" y="26" width="580" height="76" rx="12"/>
+    <rect x="30" y="135" width="580" height="94" rx="12"/>
+    <rect x="30" y="262" width="580" height="94" rx="12"/>
+    <rect x="30" y="389" width="580" height="94" rx="12"/>
+    <rect x="30" y="516" width="580" height="146" rx="12"/>
+  </g>
+  <g fill="none" stroke="#37715a" stroke-width="3" marker-end="url(#head)">
+    <path d="M320 103v24"/><path d="M320 230v24"/><path d="M320 357v24"/><path d="M320 484v24"/>
+    <path d="M320 568v9H183v14"/><path d="M320 568v9h137v14"/>
+  </g>
+  <g fill="#193f32" text-anchor="middle" font-size="27" font-weight="700">
+    <text x="320" y="73">拍照或从相册选择用药单</text>
+    <text x="320" y="174">核对识别结果，改掉错字</text>
+    <text x="320" y="301">智能提取药品</text>
+    <text x="320" y="428">批量添加药品</text>
+    <text x="320" y="555">核对第二条</text>
+  </g>
+  <g font-size="23" text-anchor="middle" fill="#405c4f">
+    <text x="320" y="209">此时只保存文字，用药记录还没有变化</text>
+    <text x="320" y="336">从改好的文字中提取药名、单位和频率</text>
+    <text x="320" y="463">先核对第一条，保存成功后再打开第二条</text>
+  </g>
+  <rect x="53" y="597" width="260" height="49" rx="8" fill="#185340"/>
+  <rect x="327" y="597" width="260" height="49" rx="8" fill="#e6efe9"/>
+  <g font-size="22" text-anchor="middle" font-weight="600">
+    <text x="183" y="629" fill="white">保存，留下两条记录</text>
+    <text x="457" y="629" fill="#183f32">取消，只留第一条</text>
+  </g>
+</svg>

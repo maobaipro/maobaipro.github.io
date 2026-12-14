@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://maobaipro.github.io/sitemap-index.xml

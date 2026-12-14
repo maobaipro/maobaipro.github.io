@@ -1,0 +1,405 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>Python 基础语法与常用数据结构 · 李垚璐 · Yaolu Li</title><meta name="description" content="李垚璐的编程笔记《Python 基础语法与常用数据结构》，首发于 CSDN。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/csdn/144112285/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="Python 基础语法与常用数据结构 · 李垚璐 · Yaolu Li"><meta property="og:description" content="李垚璐的编程笔记《Python 基础语法与常用数据结构》，首发于 CSDN。"><meta property="og:url" content="https://maobaipro.github.io/blog/csdn/144112285/"><link rel="stylesheet" href="/_astro/_page_.FK7p_f-M.css" />
+<style>.contents[data-astro-cid-rxkyqzdw]{margin-bottom:2rem;font-size:.95rem;color:var(--accent)}summary[data-astro-cid-rxkyqzdw]{cursor:pointer;font-weight:600}.contents[data-astro-cid-rxkyqzdw] nav[data-astro-cid-rxkyqzdw]{display:grid;gap:.3rem;padding:.7rem 0 0;border-left:2px solid var(--line)}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw]{padding-left:1rem;overflow-wrap:anywhere}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw].nested{padding-left:2rem;font-size:.91rem}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw]:hover{text-decoration:underline}
+</style>
+<link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
+<link rel="stylesheet" href="/_astro/_slug_.yuhQXBlN.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/#csdn" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> CSDN 笔记</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>Python 基础语法与常用数据结构</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2024-11-28T07:15:22.000Z" data-astro-cid-gjtny2mx>2024/11/28</time> <a class="original" href="https://blog.csdn.net/2402_86273932/article/details/144112285" data-astro-cid-gjtny2mx>CSDN 原文 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M5 19 19 5M6 5h13v13"></path> </svg></a>    </div> </header>  <div class="post-body prose max-w-none manuscript" data-astro-cid-gjtny2mx> <details class="contents not-prose" data-astro-cid-rxkyqzdw> <summary data-astro-cid-rxkyqzdw>文章目录</summary> <nav aria-label="文章目录" data-astro-cid-rxkyqzdw> <a href="#一python的基础语法" data-astro-cid-rxkyqzdw>一，python的基础语法</a><a class="nested" href="#一python的关键字" data-astro-cid-rxkyqzdw>一，python的关键字</a><a class="nested" href="#二注释用法" data-astro-cid-rxkyqzdw>二，注释用法</a><a class="nested" href="#三行与缩进" data-astro-cid-rxkyqzdw>三，行与缩进</a><a class="nested" href="#多行语句" data-astro-cid-rxkyqzdw>多行语句</a><a class="nested" href="#四数字类型" data-astro-cid-rxkyqzdw>四，数字类型</a><a class="nested" href="#五基本运算符" data-astro-cid-rxkyqzdw>五，基本运算符</a><a class="nested" href="#六字符串" data-astro-cid-rxkyqzdw>六，字符串</a><a href="#二数据结构" data-astro-cid-rxkyqzdw>二，数据结构</a><a class="nested" href="#一列表list可变的数据结构常用于存放一组有序数据" data-astro-cid-rxkyqzdw>一，列表（list）：可变的数据结构，常用于存放一组有序数据</a><a class="nested" href="#二元组tuple不可变的数据结构通常用于存放不变的数据" data-astro-cid-rxkyqzdw>二，元组（tuple）：不可变的数据结构，通常用于存放不变的数据</a><a class="nested" href="#三字典dict存储键值对的数据结构用于表示属性信息" data-astro-cid-rxkyqzdw>三，字典（dict）：存储键值对的数据结构，用于表示属性信息</a><a class="nested" href="#四集合set不允许重复元素的无序数据结构" data-astro-cid-rxkyqzdw>四，集合（set）：不允许重复元素的无序数据结构</a><a href="#三函数" data-astro-cid-rxkyqzdw>三，函数</a><a href="#四多个语句构成代码组" data-astro-cid-rxkyqzdw>四，多个语句构成代码组</a><a href="#五库" data-astro-cid-rxkyqzdw>五，库</a><a class="nested" href="#1import-与-fromimport的相关使用用法" data-astro-cid-rxkyqzdw>1.import 与 from…import的相关使用用法</a><a class="nested" href="#2random" data-astro-cid-rxkyqzdw>2.random</a> </nav> </details><h2 id="一python的基础语法">一，python的基础语法</h2>
+<h3 id="一python的关键字">一，python的关键字</h3>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 保留字即关键字，我们不能把它们用作任何标识符名称。Python 的标准库提供了一个 keyword 模块</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F97583">>>></span><span style="color:#F97583"> import</span><span style="color:#E1E4E8"> keyword</span></span>
+<span class="line"><span style="color:#F97583">>>></span><span style="color:#E1E4E8"> keyword.kwlist</span></span>
+<span class="line"><span style="color:#E1E4E8">[</span><span style="color:#9ECBFF">'False'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'None'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'True'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'and'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'as'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'assert'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'break'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'class'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'continue'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'def'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'del'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'elif'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'else'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'except'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'finally'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'for'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'from'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'global'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'if'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'import'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'in'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'is'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'lambda'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'nonlocal'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'not'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'or'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'pass'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'raise'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'return'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'try'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'while'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'with'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'yield'</span><span style="color:#E1E4E8">]</span></span></code></pre>
+<h3 id="二注释用法">二，注释用法</h3>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 单行注释：以#开头</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">多行注释：可以用多个#号，或者使用单引号</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">"""</span></span>
+<span class="line"><span style="color:#9ECBFF">多行注释：可以使用双引号</span></span>
+<span class="line"><span style="color:#9ECBFF">"""</span></span></code></pre>
+<h3 id="三行与缩进">三，行与缩进</h3>
+<p>python最具特色的就是使用缩进来表示代码块，不需要使用大括号 <strong>{}</strong> 。</p>
+<p>缩进的空格数是可变的，但是同一个代码块的语句必须包含相同的缩进空格数。实例如下：</p>
+<p>解决方案：要实现不换行需要在变量末尾加上 <strong>end=""</strong></p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">if</span><span style="color:#79B8FF"> True</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8"> (</span><span style="color:#9ECBFF">"Answer"</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8"> (</span><span style="color:#9ECBFF">"True"</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#F97583">else</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8"> (</span><span style="color:#9ECBFF">"Answer"</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">  print</span><span style="color:#E1E4E8"> (</span><span style="color:#9ECBFF">"False"</span><span style="color:#E1E4E8">)    </span><span style="color:#6A737D"># 缩进不一致，会导致运行错误</span></span>
+<span class="line"><span style="color:#6A737D">## 注意：print输出是默认换行的</span></span>
+<span class="line"><span style="color:#FDAEB7;font-style:italic">```python</span></span>
+<span class="line"><span style="color:#79B8FF">str</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> '123456789'</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">( </span><span style="color:#79B8FF">str</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">end</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">""</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#FDAEB7;font-style:italic">```</span></span></code></pre>
+<blockquote>
+<h3 id="多行语句">多行语句</h3>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 第一种方法：通常是一行写完一条语句，但如果语句很长，我们可以使用反斜杠 \ 来实现多行语句</span></span>
+<span class="line"><span style="color:#6A737D"># 例子：</span></span>
+<span class="line"><span style="color:#E1E4E8">total </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> num_1 </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> \</span></span>
+<span class="line"><span style="color:#E1E4E8">        num_2 </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> \</span></span>
+<span class="line"><span style="color:#E1E4E8">        num_3</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 第二种方法：在 [], {}, 或 () 中的多行语句，不需要使用反斜杠 \</span></span>
+<span class="line"><span style="color:#6A737D"># 例子：</span></span>
+<span class="line"><span style="color:#E1E4E8">total </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> [</span><span style="color:#9ECBFF">'item_one'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'item_two'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'item_three'</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#9ECBFF">        'item_four'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'item_five'</span><span style="color:#E1E4E8">]</span></span></code></pre>
+</blockquote>
+<h3 id="四数字类型">四，数字类型</h3>
+<blockquote>
+<ul>
+<li>py中允许同时给多个变量赋值</li>
+<li>允许为多个对象指定多个变量（一一对应），从左往右依次赋值</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">a </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> b </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> c </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 1</span></span>
+<span class="line"><span style="color:#E1E4E8">a </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> b </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> c </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 2</span><span style="color:#F97583"> =</span><span style="color:#79B8FF"> 3.0</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "gameover"</span></span></code></pre>
+</blockquote>
+<ul>
+<li>int 型</li>
+<li>bool 型 例如：<strong>Ture False</strong></li>
+<li>float 型 例如：<strong>1.23、3E-2</strong></li>
+<li>complex 型　<strong>复数由实部和虚部组成，形式为 a + bj，其中 a 是实部，b 是虚部，j 表示虚数单位。如 1 + 2j、 1.1 + 2.2j</strong></li>
+</ul>
+<blockquote>
+<p><strong>type() 函数可以用来查询变量所指的对象类型</strong></p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(a), </span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(b), </span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(c), </span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(d))</span></span></code></pre>
+<p><strong>isinstance()函数可以用来判断对象类型</strong></p>
+</blockquote>
+<h3 id="五基本运算符">五，基本运算符</h3>
+<ul>
+<li><strong>算数运算符</strong>：+<code>、</code>-<code>、</code>*<code>、</code>/<code>、</code>%<code>、</code>**<code>、</code>//</li>
+<li><strong>比较运算符</strong>：==<code>、</code>!=<code>、</code>><code>、</code>&#x3C;<code>、</code>>=<code>、</code>&#x3C;=</li>
+<li><strong>逻辑运算符</strong>：<code>and</code>、<code>or</code>、<code>not</code>，用于布尔值的组合。</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 算数运算符</span></span>
+<span class="line"><span style="color:#E1E4E8">a </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 10</span></span>
+<span class="line"><span style="color:#E1E4E8">b </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 3</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(a </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> b)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(a </span><span style="color:#F97583">-</span><span style="color:#E1E4E8"> b)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(a </span><span style="color:#F97583">*</span><span style="color:#E1E4E8"> b)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(a </span><span style="color:#F97583">/</span><span style="color:#E1E4E8"> b)  </span><span style="color:#6A737D"># 直接相除</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(a </span><span style="color:#F97583">%</span><span style="color:#E1E4E8"> b)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(a </span><span style="color:#F97583">**</span><span style="color:#E1E4E8"> b) </span><span style="color:#6A737D"># a 的 b 次幂</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(a </span><span style="color:#F97583">//</span><span style="color:#E1E4E8"> b) </span><span style="color:#6A737D"># 整除 10 // 3 = 3</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 逻辑运算符</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">((a </span><span style="color:#F97583">//</span><span style="color:#E1E4E8"> b) </span><span style="color:#F97583">==</span><span style="color:#79B8FF">  3</span><span style="color:#F97583"> and</span><span style="color:#E1E4E8"> (a </span><span style="color:#F97583">/</span><span style="color:#E1E4E8"> b) </span><span style="color:#F97583">==</span><span style="color:#79B8FF"> 3</span><span style="color:#E1E4E8">) </span><span style="color:#6A737D"># False</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">is_true </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> True</span></span>
+<span class="line"><span style="color:#E1E4E8">is_false </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> False</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(is_true </span><span style="color:#F97583">and</span><span style="color:#E1E4E8"> is_flase)  </span><span style="color:#6A737D"># False</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(is_true </span><span style="color:#F97583">or</span><span style="color:#E1E4E8"> is_false)   </span><span style="color:#6A737D"># True</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">not</span><span style="color:#E1E4E8"> is_true)         </span><span style="color:#6A737D"># False</span></span></code></pre>
+<h3 id="六字符串">六，字符串</h3>
+<ul>
+<li>Python 中单引号 <strong>’</strong> 和双引号 <strong>”</strong> 使用完全相同。</li>
+<li>使用三引号(<strong>'''</strong> 或 <strong>"""</strong>)可以指定一个多行字符串。</li>
+<li>转义符 ****。</li>
+<li>反斜杠可以用来转义，使用 <strong>r</strong> 可以让反斜杠不发生转义。 如 <strong>r”this is a line with \n”</strong> 则 <strong>\n</strong> 会显示，并不是换行。</li>
+<li>按字面意义级联字符串，如 <strong>“this ” “is ” “string”</strong> 会被自动转换为 <strong>this is string</strong>。</li>
+<li>字符串可以用 <strong>+</strong> 运算符连接在一起，用 ***** 运算符重复。</li>
+<li>Python 中的字符串有两种索引方式，从左往右以 <strong>0</strong> 开始，从右往左以 <strong>-1</strong> 开始。</li>
+<li>Python 中的字符串不能改变。</li>
+<li>Python 没有单独的字符类型，一个字符就是长度为 1 的字符串。</li>
+<li>字符串切片 <strong>str[start:end]</strong>，其中 start（包含）是切片开始的索引，end（不包含）是切片结束的索引。</li>
+<li>字符串的切片可以加上步长参数 step，语法格式如下：<strong>str[start:end:step]</strong></li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 字符串的相关用法示例</span></span>
+<span class="line"><span style="color:#6A737D">#1.定义一个字符串</span></span>
+<span class="line"><span style="color:#79B8FF">str</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'123456789'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D">#2.输出字符串，调用print</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">str</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#6A737D">#顺序输出字符串，并指定从第m个到第ｎ个</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(str[m:n])</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D">#3.输出第一个到倒数第二个的所有字符,倒数第三个则为-2</span></span>
+<span class="line"><span style="color:#6A737D">#3.1如果按照顺序则标号依次为1,2,3,4,5...</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(str[</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">:</span><span style="color:#F97583">-</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D">#如果是输出单个字符，则0对应第一个数，１对应第二个数，以此类推</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(str[</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">])			  </span><span style="color:#6A737D">#输出第一个数</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D">#4.形如print(str[2:])，右侧缺少数字，则将输出从该项之后的所有字符</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(str[</span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">:])             </span><span style="color:#6A737D"># 输出从第三个开始后的所有字符</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(str[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">:</span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">:</span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">])          </span><span style="color:#6A737D"># 输出从第二个开始到第五个且每隔一个的字符（步长为2）</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">str</span><span style="color:#F97583"> *</span><span style="color:#79B8FF"> 2</span><span style="color:#E1E4E8">)             </span><span style="color:#6A737D"># 输出字符串两次,*运算符重载重复</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">str</span><span style="color:#F97583"> +</span><span style="color:#9ECBFF"> '456'</span><span style="color:#E1E4E8">)         </span><span style="color:#6A737D"># +号连接字符串</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">'hello</span><span style="color:#79B8FF">\n</span><span style="color:#9ECBFF">runoob'</span><span style="color:#E1E4E8">)      </span><span style="color:#6A737D"># 使用反斜杠(\)+n转义特殊字符</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">r</span><span style="color:#9ECBFF">'</span><span style="color:#DBEDFF">hello</span><span style="color:#85E89D;font-weight:bold">\n</span><span style="color:#DBEDFF">runoob</span><span style="color:#9ECBFF">'</span><span style="color:#E1E4E8">)     </span><span style="color:#6A737D"># 在字符串前面添加一个 r，表示原始字符串，不会发生转义</span></span></code></pre>
+<blockquote>
+<p>同一行显示多条语句</p>
+<p>Python 可以在同一行中使用多条语句，语句之间使用分号 <strong>;</strong></p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> sys; x = </span><span style="color:#9ECBFF">'runoob'</span><span style="color:#E1E4E8">; sys.stdout.write(x </span><span style="color:#F97583">+</span><span style="color:#9ECBFF"> '</span><span style="color:#79B8FF">\n</span><span style="color:#9ECBFF">'</span><span style="color:#E1E4E8">)</span><span style="color:#6A737D">#使用分号 ; 可以在同一行中使用多条语句。</span></span></code></pre>
+</blockquote>
+<h2 id="二数据结构">二，数据结构</h2>
+<h3 id="一列表list可变的数据结构常用于存放一组有序数据">一，<strong>列表（list）</strong>：可变的数据结构，常用于存放一组有序数据</h3>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">my_list </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> [</span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">7</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">9</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(my_list) </span><span style="color:#6A737D">#[5, 7, 9]</span></span>
+<span class="line"><span style="color:#E1E4E8">my_list.append(</span><span style="color:#79B8FF">6</span><span style="color:#E1E4E8">) </span><span style="color:#6A737D"># append用于添加元素</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(my_list) </span><span style="color:#6A737D">#[5, 7, 9, 6]</span></span></code></pre>
+<h3 id="二元组tuple不可变的数据结构通常用于存放不变的数据">二，<strong>元组（tuple）</strong>：不可变的数据结构，通常用于存放不变的数据</h3>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">my_tuple </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> (</span><span style="color:#79B8FF">10</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">20</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">30</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(my_tuple[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">])       </span><span style="color:#6A737D"># 20</span></span></code></pre>
+<h3 id="三字典dict存储键值对的数据结构用于表示属性信息">三，<strong>字典（dict）</strong>：存储键值对的数据结构，用于表示属性信息</h3>
+<blockquote>
+<h4 id="字典的基本语法">字典的基本语法</h4>
+<p>字典是用 <code>{}</code> 大括号来定义的，键值对之间用逗号分隔，键和值之间用冒号 <code>:</code> 隔开。</p>
+<p><strong>键</strong>：键可以是字符串、整数、元组等不可变类型。</p>
+<p><strong>值</strong>：值可以是任意数据类型，例如字符串、整数、列表、甚至另一个字典</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">my_dict </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#9ECBFF">    "key1"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"value1"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#9ECBFF">    "key2"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"value2"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#9ECBFF">    "key3"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"value3"</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">student </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span><span style="color:#9ECBFF">"name"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Alice"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"age"</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">25</span><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(student[</span><span style="color:#9ECBFF">"name"</span><span style="color:#E1E4E8">])    </span><span style="color:#6A737D"># "Alice"</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(student[</span><span style="color:#9ECBFF">"age"</span><span style="color:#E1E4E8">]) 	  </span><span style="color:#6A737D"># 25</span></span></code></pre>
+<h3 id="四集合set不允许重复元素的无序数据结构">四，<strong>集合（set）</strong>：不允许重复元素的无序数据结构</h3>
+<blockquote>
+<p>集合使用花括号 <code>{}</code> 或 <code>set()</code> 函数定义。集合内的元素必须是不可变的，例如字符串、数字或元组。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 使用花括号定义集合</span></span>
+<span class="line"><span style="color:#E1E4E8">my_set </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#6A737D"># 使用 set() 函数定义空集合（注意：{} 表示空字典，不是集合）</span></span>
+<span class="line"><span style="color:#E1E4E8">empty_set </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> set</span><span style="color:#E1E4E8">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">my_set </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#E1E4E8">my_set.add(</span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(my_set)         </span><span style="color:#6A737D"># 输出 {1, 2, 3, 4}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">my_set.remove(</span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(my_set)         </span><span style="color:#6A737D"># 输出 {1, 3, 4}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">my_set.discard(</span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">)     </span><span style="color:#6A737D"># 5 不存在，不报错</span></span>
+<span class="line"><span style="color:#E1E4E8">my_set.clear()</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(my_set)         </span><span style="color:#6A737D"># 输出 set()</span></span></code></pre>
+<blockquote>
+<p>常见操作：</p>
+<h5 id="添加和删除元素w"><strong>添加和删除元素w</strong></h5>
+<ul>
+<li><strong><code>add()</code></strong>：向集合中添加元素。</li>
+<li><strong><code>remove()</code></strong>：删除指定元素，不存在会报错。</li>
+<li><strong><code>discard()</code></strong>：删除指定元素，不存在也不会报错。</li>
+<li><strong><code>clear()</code></strong>：清空集合中的所有元素。</li>
+</ul>
+<p><strong>集合的包含关系</strong></p>
+<p>集合支持包含关系运算符，例如判断一个集合是否为另一个集合的子集、超集等。</p>
+<ul>
+<li><strong><code>issubset()</code></strong>：判断是否为子集。</li>
+<li><strong><code>issuperset()</code></strong>：判断是否为超集。</li>
+<li><strong><code>isdisjoint()</code></strong>：判断两个集合是否无交集。</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">set1 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#E1E4E8">set2 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(set1.issubset(set2))     </span><span style="color:#6A737D"># 输出 True</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(set2.issuperset(set1))   </span><span style="color:#6A737D"># 输出 True</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(set1.isdisjoint({</span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">})) </span><span style="color:#6A737D"># 输出 True（无交集）</span></span></code></pre>
+</blockquote>
+<h2 id="三函数">三，函数</h2>
+<blockquote>
+<p><strong>定义函数</strong>：使用 <code>def</code> 关键字定义函数</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">def</span><span style="color:#B392F0"> greet</span><span style="color:#E1E4E8">(name):</span></span>
+<span class="line"><span style="color:#F97583">    return</span><span style="color:#9ECBFF"> "Hello, "</span><span style="color:#F97583"> +</span><span style="color:#E1E4E8"> name </span><span style="color:#F97583">+</span><span style="color:#9ECBFF"> "!"</span></span>
+<span class="line"><span style="color:#6A737D"># 解释：定义了一个名为 greet 的函数，接受一个参数 name，返回一个问候字符串。</span></span></code></pre>
+<blockquote>
+<p><strong>调用函数</strong>:使用函数名称并传入相应参数来调用函数。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">message </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> greet(</span><span style="color:#9ECBFF">"Alice"</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(message)  </span><span style="color:#6A737D"># 输出 "Hello, Alice!"</span></span></code></pre>
+<h4 id="一函数的参数">一，函数的参数</h4>
+<p>函数可以接收不同类型的参数，包括位置参数、默认参数、关键字参数和可变参数。</p>
+<h5 id="1-位置参数">1. <strong>位置参数</strong></h5>
+<p>按顺序传递给函数的参数。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">def</span><span style="color:#B392F0"> add</span><span style="color:#E1E4E8">(a, b):</span></span>
+<span class="line"><span style="color:#F97583">    return</span><span style="color:#E1E4E8"> a </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> b</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">result </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> add(</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(result)  </span><span style="color:#6A737D"># 输出 8</span></span></code></pre>
+<h5 id="2-默认参数">2. <strong>默认参数</strong></h5>
+<p>为参数设置默认值，当调用函数时如果未传入该参数，则使用默认值。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">def</span><span style="color:#B392F0"> greet</span><span style="color:#E1E4E8">(name, message</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">"Hello"</span><span style="color:#E1E4E8">):</span></span>
+<span class="line"><span style="color:#F97583">    return</span><span style="color:#E1E4E8"> message </span><span style="color:#F97583">+</span><span style="color:#9ECBFF"> ", "</span><span style="color:#F97583"> +</span><span style="color:#E1E4E8"> name </span><span style="color:#F97583">+</span><span style="color:#9ECBFF"> "!"</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(greet(</span><span style="color:#9ECBFF">"Alice"</span><span style="color:#E1E4E8">))           </span><span style="color:#6A737D"># 输出 "Hello, Alice!"</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(greet(</span><span style="color:#9ECBFF">"Bob"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"Welcome"</span><span style="color:#E1E4E8">))  </span><span style="color:#6A737D"># 输出 "Welcome, Bob!"</span></span></code></pre>
+<h5 id="3-关键字参数">3. <strong>关键字参数</strong></h5>
+<p>调用函数时可以指定参数名，以便不按顺序传递参数。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">def</span><span style="color:#B392F0"> introduce</span><span style="color:#E1E4E8">(name, age, city):</span></span>
+<span class="line"><span style="color:#F97583">    return</span><span style="color:#F97583"> f</span><span style="color:#9ECBFF">"</span><span style="color:#79B8FF">{</span><span style="color:#E1E4E8">name</span><span style="color:#79B8FF">}</span><span style="color:#9ECBFF"> is </span><span style="color:#79B8FF">{</span><span style="color:#E1E4E8">age</span><span style="color:#79B8FF">}</span><span style="color:#9ECBFF"> years old and lives in </span><span style="color:#79B8FF">{</span><span style="color:#E1E4E8">city</span><span style="color:#79B8FF">}</span><span style="color:#9ECBFF">."</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(introduce(</span><span style="color:#FFAB70">age</span><span style="color:#F97583">=</span><span style="color:#79B8FF">25</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">name</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">"Alice"</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">city</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">"New York"</span><span style="color:#E1E4E8">))</span></span></code></pre>
+<h5 id="4-可变参数">4. <strong>可变参数</strong></h5>
+<p>使用 <code>*args</code> 和 <code>**kwargs</code> 接收任意数量的参数：</p>
+<ul>
+<li><strong><code>*args</code></strong>：用于接收不定数量的位置参数，作为一个元组。</li>
+<li><strong><code>**kwargs</code></strong>：用于接收不定数量的关键字参数，作为一个字典。</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">def</span><span style="color:#B392F0"> add_all</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">*</span><span style="color:#E1E4E8">args):</span></span>
+<span class="line"><span style="color:#F97583">    return</span><span style="color:#79B8FF"> sum</span><span style="color:#E1E4E8">(args)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(add_all(</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">))  </span><span style="color:#6A737D"># 输出 10</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F97583">def</span><span style="color:#B392F0"> print_info</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">**</span><span style="color:#E1E4E8">kwargs):</span></span>
+<span class="line"><span style="color:#F97583">    for</span><span style="color:#E1E4E8"> key, value </span><span style="color:#F97583">in</span><span style="color:#E1E4E8"> kwargs.items():</span></span>
+<span class="line"><span style="color:#79B8FF">        print</span><span style="color:#E1E4E8">(</span><span style="color:#F97583">f</span><span style="color:#9ECBFF">"</span><span style="color:#79B8FF">{</span><span style="color:#E1E4E8">key</span><span style="color:#79B8FF">}</span><span style="color:#9ECBFF">: </span><span style="color:#79B8FF">{</span><span style="color:#E1E4E8">value</span><span style="color:#79B8FF">}</span><span style="color:#9ECBFF">"</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">print_info(</span><span style="color:#FFAB70">name</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">"Alice"</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">age</span><span style="color:#F97583">=</span><span style="color:#79B8FF">25</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">city</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">"New York"</span><span style="color:#E1E4E8">)</span></span></code></pre>
+<h2 id="四多个语句构成代码组">四，多个语句构成代码组</h2>
+<h4 id="1条件语句if-elif-else">1.条件语句(if, elif, else)</h4>
+<p><em><strong>缩进相同</strong></em>的一组语句构成一个代码块，我们称之代码组。</p>
+<p>像if、while、def和class这样的复合语句，<strong>首行以关键字开始，以冒号( : )结束</strong>，该行之后的一行或多行代码构成代码组。</p>
+<p>我们将首行及后面的代码组称为一个子句(clause)。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D">#注意复合语句的缩进一定要保持一致。</span></span>
+<span class="line"><span style="color:#F97583">if</span><span style="color:#E1E4E8"> expression: </span><span style="color:#6A737D"># expression是条件</span></span>
+<span class="line"><span style="color:#E1E4E8">    suite</span></span>
+<span class="line"><span style="color:#F97583">elif</span><span style="color:#E1E4E8"> expression:</span></span>
+<span class="line"><span style="color:#E1E4E8">    suite</span></span>
+<span class="line"><span style="color:#F97583">else</span><span style="color:#E1E4E8"> :</span></span>
+<span class="line"><span style="color:#E1E4E8">    suite</span></span></code></pre>
+<h4 id="2for循环语句">2.for循环语句</h4>
+<h5 id="21-遍历列表">2.1 遍历列表</h5>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> 变量 </span><span style="color:#F97583">in</span><span style="color:#E1E4E8"> 可迭代对象:</span></span>
+<span class="line"><span style="color:#E1E4E8">    执行代码块</span></span>
+<span class="line"><span style="color:#E1E4E8">fruits </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> [</span><span style="color:#9ECBFF">"apple"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"banana"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"cherry"</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> fruit </span><span style="color:#F97583">in</span><span style="color:#E1E4E8"> fruits:</span><span style="color:#6A737D">#依次将fruits中的元素赋值给fruit，并在每次赋值之后执行代码块</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8">(fruit)</span></span>
+<span class="line"><span style="color:#6A737D"># for 循环遍历列表 fruits 中的每个元素，并将其赋值给 fruit 变量，然后输出 fruit 的值。</span></span></code></pre>
+<h5 id="22-遍历字符串">2.2 遍历字符串</h5>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">word </span><span style="color:#F97583">=</span><span style="color:#9ECBFF"> 'maobai'</span></span>
+<span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> letter </span><span style="color:#F97583">in</span><span style="color:#E1E4E8"> word:</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8">(letter)</span></span></code></pre>
+<h5 id="23-使用-range-函数生成数值序列">2.3 使用 <code>range()</code> 函数生成数值序列</h5>
+<p><code>range()</code> 函数生成一个数字序列，<strong>非常适合在 <code>for</code> 循环中用来控制循环次数</strong></p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">in</span><span style="color:#79B8FF"> range</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">):	</span><span style="color:#6A737D">#range(5) 生成从 0 到 4 的序列，不包括 5，i 每次循环递增 1,总共五次</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8">(i)</span></span></code></pre>
+<blockquote>
+<ul>
+<li>语法1</li>
+</ul>
+<p>range(num)</p>
+<p>获取从0开始，直到num的序列，<strong>不包含num</strong></p>
+<ul>
+<li>语法2</li>
+</ul>
+<p>range(num1,num2)</p>
+<p>获取从num1开始，直到num2的序列，<strong>不包含num2</strong></p>
+<ul>
+<li>语法3</li>
+</ul>
+<p>range(num1,num2,step)</p>
+<p>获取从num1开始，直到num2的序列，<strong>不包含num2</strong></p>
+</blockquote>
+<h5 id="24-遍历字典">2.4 遍历字典</h5>
+<blockquote>
+<p><strong><code>person.items()</code> 返回字典的键值对，<code>for</code> 循环可以同时解包键和值，分别赋给 <code>key</code> 和 <code>value</code>。</strong></p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">person </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span><span style="color:#9ECBFF">"name"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"maobai"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"age"</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">25</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"city"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"China"</span><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> key, value </span><span style="color:#F97583">in</span><span style="color:#E1E4E8"> person.items():</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8">(key, </span><span style="color:#9ECBFF">":"</span><span style="color:#E1E4E8">, value)</span></span></code></pre>
+<h5 id="25-嵌套-for-循环">2.5 嵌套 for 循环</h5>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">matrix </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> [[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">], [</span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">6</span><span style="color:#E1E4E8">], [</span><span style="color:#79B8FF">7</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">8</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">9</span><span style="color:#E1E4E8">]]</span></span>
+<span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> row </span><span style="color:#F97583">in</span><span style="color:#E1E4E8"> matrix:</span></span>
+<span class="line"><span style="color:#F97583">    for</span><span style="color:#E1E4E8"> item </span><span style="color:#F97583">in</span><span style="color:#E1E4E8"> row:</span></span>
+<span class="line"><span style="color:#79B8FF">        print</span><span style="color:#E1E4E8">(item, </span><span style="color:#FFAB70">end</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">" "</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8">()  </span><span style="color:#6A737D"># 换行</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">1 2 3 </span></span>
+<span class="line"><span style="color:#9ECBFF">4 5 6 </span></span>
+<span class="line"><span style="color:#9ECBFF">7 8 9 </span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h5 id="26-结合-enumerate-函数获取元素索引">2.6 结合 <code>enumerate()</code> 函数获取元素索引</h5>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">person </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span><span style="color:#9ECBFF">"name"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"maobai"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"age"</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">25</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"city"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"China"</span><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> index, (key, value) </span><span style="color:#F97583">in</span><span style="color:#79B8FF"> enumerate</span><span style="color:#E1E4E8">(person.items()):</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8">(index, key, </span><span style="color:#9ECBFF">":"</span><span style="color:#E1E4E8">, value)</span></span></code></pre>
+<h5 id="27-使用-break-和-continue-控制循环">2.7 使用 <code>break</code> 和 <code>continue</code> 控制循环</h5>
+<blockquote>
+<p>结合if,elif,else等条件判断语句实现对循环的控制.</p>
+</blockquote>
+<h4 id="3while循环语句">3.while循环语句</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">count </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 0</span></span>
+<span class="line"><span style="color:#F97583">while</span><span style="color:#E1E4E8"> count </span><span style="color:#F97583">&#x3C;</span><span style="color:#79B8FF"> 5</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8">(count)</span></span>
+<span class="line"><span style="color:#E1E4E8">    count </span><span style="color:#F97583">+=</span><span style="color:#79B8FF"> 1</span><span style="color:#6A737D"> # 改变条件变量，防止死循环</span></span></code></pre>
+<h2 id="五库">五，库</h2>
+<h3 id="1import-与-fromimport的相关使用用法">1.import 与 from…import的相关使用用法</h3>
+<ul>
+<li>
+<p>在 python 用 <strong>import</strong> 或者 <strong>from…import</strong> 来导入相应的模块。</p>
+</li>
+<li>
+<p>将整个模块(somemodule)导入，格式为： <strong>import somemodule</strong></p>
+</li>
+<li>
+<p>从某个模块中导入某个函数,格式为： <strong>from somemodule import somefunction</strong></p>
+</li>
+<li>
+<p>从某个模块中导入多个函数,格式为： <strong>from somemodule import firstfunc, secondfunc, thirdfunc</strong></p>
+</li>
+<li>
+<p>将某个模块中的全部函数导入，格式为： <strong>from somemodule import *</strong></p>
+</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D">#导入sys模块</span></span>
+<span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> sys</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">'================Python import mode=========================='</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8"> (</span><span style="color:#9ECBFF">'命令行参数为:'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">in</span><span style="color:#E1E4E8"> sys.argv:</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8"> (i)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8"> (</span><span style="color:#9ECBFF">'</span><span style="color:#79B8FF">\n</span><span style="color:#9ECBFF"> python 路径为'</span><span style="color:#E1E4E8">,sys.path)</span></span>
+<span class="line"><span style="color:#6A737D">#导入模块中特定的函数，成员</span></span>
+<span class="line"><span style="color:#F97583">from</span><span style="color:#E1E4E8"> sys </span><span style="color:#F97583">import</span><span style="color:#E1E4E8"> argv,path  </span></span>
+<span class="line"><span style="color:#E1E4E8"> </span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">'================python from import==================================='</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">'path:'</span><span style="color:#E1E4E8">,path) </span><span style="color:#6A737D"># 因为已经导入path成员，所以此处引用时不需要加sys.path，不需要通过sys去引用path</span></span></code></pre>
+<h3 id="2random">2.random</h3>
+<h4 id="21-randomrandom">2.1 random.random()</h4>
+<blockquote>
+<p>返回一个 [0.0, 1.0) 区间的随机浮动数。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> random</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(random.random())  </span><span style="color:#6A737D"># 例如输出：0.3745401188473625</span></span></code></pre>
+<h4 id="22-randomrandinta-b">2.2 random.randint(a, b)</h4>
+<blockquote>
+<p>返回一个整数，范围是 [a, b]（包括 a 和 b）</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(random.randint(</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">10</span><span style="color:#E1E4E8">))  </span><span style="color:#6A737D"># 例如输出：7</span></span></code></pre>
+<h4 id="23-randomuniforma-b">2.3 random.uniform(a, b)</h4>
+<blockquote>
+<p>返回一个 [a, b] 区间的随机浮动数。不同于 <code>random.random()</code>，它可以指定范围</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(random.uniform(</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">10</span><span style="color:#E1E4E8">))  </span><span style="color:#6A737D"># 例如输出：6.735745134836923</span></span></code></pre>
+<h4 id="24-randomchoicesequence">2.4 random.choice(sequence)</h4>
+<blockquote>
+<p>从非空序列（如列表、元组、字符串等）中随机选择一个元素。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">fruits </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> [</span><span style="color:#9ECBFF">'apple'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'banana'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'cherry'</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(random.choice(fruits))  </span><span style="color:#6A737D"># 例如输出：banana</span></span></code></pre>
+<h4 id="25-randomchoicessequence-weightsnone-k1">2.5 random.choices(sequence, weights=None, k=1)</h4>
+<blockquote>
+<p>从序列中随机选择多个元素（可以重复），<code>weights</code> 用于指定每个元素被选中的概率</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(random.choices(fruits, </span><span style="color:#FFAB70">k</span><span style="color:#F97583">=</span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">))  </span><span style="color:#6A737D"># 例如输出：['banana', 'cherry']</span></span></code></pre>
+<h4 id="26-randomshufflesequence">2.6 <strong><code>random.shuffle(sequence)</code></strong></h4>
+<ul>
+<li>原地打乱序列中的元素，改变原始序列。</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">random.shuffle(fruits)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(fruits)  </span><span style="color:#6A737D"># 例如输出：['banana', 'cherry', 'apple']</span></span></code></pre>
+<h4 id="27randomsamplesequence-k">2.7**<code>random.sample(sequence, k)</code>**</h4>
+<ul>
+<li>从序列中随机选择 k 个不重复的元素，返回一个新列表。</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(random.sample(fruits, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">))  </span><span style="color:#6A737D"># 例如输出：['apple', 'cherry']</span></span></code></pre>
+<h4 id="28-randomseedanone">2.8 <strong><code>random.seed(a=None)</code></strong></h4>
+<ul>
+<li>设置随机数生成的种子，用于控制随机数的生成过程，使得每次生成的随机数序列都一样（便于调试）。</li>
+</ul>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2026 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="/rss.xml">RSS</a> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html>  

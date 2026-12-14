@@ -1,0 +1,120 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>用 OpenCV 读取灰度图并做高斯模糊 · 李垚璐 · Yaolu Li</title><meta name="description" content="李垚璐的编程笔记《用 OpenCV 读取灰度图并做高斯模糊》，首发于 CSDN。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/csdn/144112332/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="用 OpenCV 读取灰度图并做高斯模糊 · 李垚璐 · Yaolu Li"><meta property="og:description" content="李垚璐的编程笔记《用 OpenCV 读取灰度图并做高斯模糊》，首发于 CSDN。"><meta property="og:url" content="https://maobaipro.github.io/blog/csdn/144112332/"><link rel="stylesheet" href="/_astro/_page_.FK7p_f-M.css" />
+<style>.contents[data-astro-cid-rxkyqzdw]{margin-bottom:2rem;font-size:.95rem;color:var(--accent)}summary[data-astro-cid-rxkyqzdw]{cursor:pointer;font-weight:600}.contents[data-astro-cid-rxkyqzdw] nav[data-astro-cid-rxkyqzdw]{display:grid;gap:.3rem;padding:.7rem 0 0;border-left:2px solid var(--line)}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw]{padding-left:1rem;overflow-wrap:anywhere}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw].nested{padding-left:2rem;font-size:.91rem}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw]:hover{text-decoration:underline}
+</style>
+<link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
+<link rel="stylesheet" href="/_astro/_slug_.yuhQXBlN.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/#csdn" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> CSDN 笔记</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>用 OpenCV 读取灰度图并做高斯模糊</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2024-11-28T07:16:37.000Z" data-astro-cid-gjtny2mx>2024/11/28</time> <a class="original" href="https://blog.csdn.net/2402_86273932/article/details/144112332" data-astro-cid-gjtny2mx>CSDN 原文 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M5 19 19 5M6 5h13v13"></path> </svg></a>    </div> </header>  <div class="post-body prose max-w-none manuscript" data-astro-cid-gjtny2mx> <details class="contents not-prose" data-astro-cid-rxkyqzdw> <summary data-astro-cid-rxkyqzdw>文章目录</summary> <nav aria-label="文章目录" data-astro-cid-rxkyqzdw> <a href="#1图像加载和显示" data-astro-cid-rxkyqzdw>1.图像加载和显示</a><a href="#2图像的基本操作" data-astro-cid-rxkyqzdw>2.图像的基本操作</a><a class="nested" href="#21将加载的图像转换为灰度图" data-astro-cid-rxkyqzdw>2.1将加载的图像转换为灰度图</a><a class="nested" href="#22对灰度图进行高斯模糊处理" data-astro-cid-rxkyqzdw>2.2对灰度图进行高斯模糊处理</a><a href="#3图像的裁剪与缩放" data-astro-cid-rxkyqzdw>3.图像的裁剪与缩放</a> </nav> </details><h2 id="1图像加载和显示">1.<strong>图像加载和显示</strong></h2>
+<blockquote>
+<p><strong>cv2.imread</strong>:<code>imread</code> 函数读取指定路径的图像文件</p>
+<blockquote>
+<p><strong>注意</strong>：如果路径有误或文件不存在，<code>imread</code> 会返回 <code>None</code>。</p>
+</blockquote>
+<p><strong>cv2.namedWindow</strong>:创建一个窗口，名称为 <code>'Image'</code>，供后续显示图像,<strong>参数 <code>0</code> 表示窗口大小可以被用户自由调整（即非自动缩放）</strong>,<strong>如果需要窗口自动适应图像大小，可以改用 <code>cv2.WINDOW_AUTOSIZE</code>。</strong></p>
+<p><strong>cv2.imshow</strong>:cv2.imshow(‘Image’, image),这行代码**将前面加载的图像 <code>image</code> 显示在名为 <code>'Image'</code> 的窗口中*</p>
+<p><strong>cv2.resizeWindow(‘Image’, 800, 1000)</strong>:代码调整窗口 <code>'Image'</code> 的大小为宽 800 像素、高 1000 像素,不改变图像本身的分辨率。</p>
+<p><strong>cv2.waitKey(0)</strong>:参数 <code>0</code> 表示等待无限长时间，直到用户按下任意键；</p>
+<blockquote>
+<p>如果设置为 <code>n</code>（如 <code>cv2.waitKey(500)</code>），则会等待 <code>n</code> 毫秒后继续运行</p>
+</blockquote>
+<p><strong>cv2.destroyAllWindows()</strong>:这行代码销毁所有由 OpenCV 创建的窗口。</p>
+<blockquote>
+<p>如果需要关闭特定窗口，可以<strong>使用 <code>cv2.destroyWindow('窗口名称')</code>。</strong></p>
+</blockquote>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> cv2</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">image </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> cv2.imread(</span><span style="color:#9ECBFF">'python/image.jpg'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.namedWindow(</span><span style="color:#9ECBFF">'Image'</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.imshow(</span><span style="color:#9ECBFF">'Image'</span><span style="color:#E1E4E8">, image)</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.resizeWindow(</span><span style="color:#9ECBFF">'Image'</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">800</span><span style="color:#E1E4E8">,</span><span style="color:#79B8FF">1000</span><span style="color:#E1E4E8"> )</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.waitKey(</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">) </span><span style="color:#6A737D"># waitKey(0)为无限时间的显示函数 waitKey(n)显示ｎms</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.destroyAllWindows() </span><span style="color:#6A737D"># destroyAllWindows()按下任意键便可关闭窗口</span></span></code></pre>
+<h2 id="2图像的基本操作">2.<strong>图像的基本操作</strong></h2>
+<h3 id="21将加载的图像转换为灰度图">2.1将加载的图像转换为灰度图</h3>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D">#image = cv2.imread('python/image.jpg') 默认彩色图像，也可用cv2.IMREAD_COLOR</span></span>
+<span class="line"><span style="color:#E1E4E8">image </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> cv2.imread(</span><span style="color:#9ECBFF">'python/image.jpg'</span><span style="color:#E1E4E8">,cv2.</span><span style="color:#79B8FF">IMREAD_GRAYSCALE</span><span style="color:#E1E4E8">) </span><span style="color:#6A737D"># cv2.IMREAD_GRAYSCALE以灰度图显示</span></span></code></pre>
+<h3 id="22对灰度图进行高斯模糊处理">2.2对灰度图进行高斯模糊处理</h3>
+<blockquote>
+<p>**cv2.GaussianBlur() **是 OpenCVSharp 中用于图像处理的高斯模糊函数。它的核心功能是通过高斯卷积滤波对图像进行平滑处理，减少噪声，常用于去噪、图像预处理以及边缘检测等任务。</p>
+</blockquote>
+<blockquote>
+<h6 id="高斯函数公式">高斯函数公式：</h6>
+<p>二维高斯函数的数学公式为：$G(x, y) = \frac{1}{2\pi\sigma^2} \exp\left(-\frac{x^2 + y^2}{2\sigma^2}\right)$</p>
+<h4 id="参数说明">参数说明</h4>
+<p><strong>(x, y)</strong>：表示图像中当前像素点与卷积核中心的相对位置。</p>
+<p><strong>σ（sigma）</strong>：标准差，用于控制高斯分布的宽度。</p>
+<ul>
+<li>标准差越大，高斯分布越宽，模糊效果越强。</li>
+<li>标准差越小，高斯分布越窄，模糊效果越弱。</li>
+</ul>
+<p><strong>exp（自然指数函数）</strong>：自然指数函数，用于描述高斯分布的指数衰减。</p>
+<ul>
+<li>它的作用是确保权重随着距离卷积核中心的位置增大而快速减小。</li>
+</ul>
+</blockquote>
+<blockquote>
+<p><strong>算子功能详解</strong>
+Cv2.GaussianBlur() 实现了高斯卷积，具有以下功能：</p>
+<blockquote>
+<p><strong>去噪</strong>：特别适用于去除图像中的高斯噪声。
+<strong>图像平滑</strong>：模糊图像，平滑细节，减少图像中的高频信息。
+<strong>边缘预处理</strong>：作为边缘检测（如 Canny 边缘检测）前的图像预处理步骤，减少噪声对检测的影响。
+<strong>模糊效果</strong>：通过控制 sigma 和卷积核的大小，可以调整图像的模糊效果</p>
+</blockquote>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># cv2.GaussianBlur()的具体参数</span></span>
+<span class="line"><span style="color:#E1E4E8">Cv2.GaussianBlur(</span></span>
+<span class="line"><span style="color:#E1E4E8">    Mat src,         </span><span style="color:#F97583">//</span><span style="color:#E1E4E8"> 输入图像</span></span>
+<span class="line"><span style="color:#E1E4E8">    Mat dst,         </span><span style="color:#F97583">//</span><span style="color:#E1E4E8"> 输出图像</span></span>
+<span class="line"><span style="color:#E1E4E8">    Size ksize,      </span><span style="color:#F97583">//</span><span style="color:#E1E4E8"> 高斯核的大小</span></span>
+<span class="line"><span style="color:#E1E4E8">    double sigmaX,   </span><span style="color:#F97583">//</span><span style="color:#E1E4E8"> X方向的标准差</span></span>
+<span class="line"><span style="color:#E1E4E8">    double </span><span style="color:#FFAB70">sigmaY</span><span style="color:#F97583"> =</span><span style="color:#79B8FF"> 0</span><span style="color:#E1E4E8">,  </span><span style="color:#F97583">//</span><span style="color:#E1E4E8"> Y方向的标准差（可选，默认与sigmaX相同）</span></span>
+<span class="line"><span style="color:#E1E4E8">    BorderTypes </span><span style="color:#FFAB70">borderType</span><span style="color:#F97583"> =</span><span style="color:#E1E4E8"> BorderTypes.Default </span><span style="color:#F97583">//</span><span style="color:#E1E4E8"> 边界处理方式</span></span>
+<span class="line"><span style="color:#E1E4E8">)</span><span style="color:#FDAEB7;font-style:italic">;</span></span></code></pre>
+<blockquote>
+<p>**src：**输入图像，类型为 Mat。可以是灰度图或彩色图。
+**dst：**输出图像，类型为 Mat，存放处理后的图像结果。
+**ksize：**高斯核的大小，类型为 Size。该参数指定了卷积核的大小（如 3x3，5x5 等）。通常，ksize 必须为奇数。较大的核会导致更强的模糊效果。
+**sigmaX：**X方向的标准差，控制模糊的强度。较大的 sigmaX 会使图像模糊程度增强。如果 sigmaX = 0，OpenCV 会自动根据 ksize 计算合适的标准差。
+**sigmaY：**Y方向的标准差。如果未指定（默认为 0），则 sigmaY 会使用与 sigmaX 相同的值。通过为 sigmaX 和 sigmaY 设置不同的标准差值，可以在水平方向和垂直方向上实现不同的模糊效果。
+**borderType：**边界处理方式。卷积时，部分图像区域可能会超出边界，borderType 用于指定如何处理这些边界：</p>
+<blockquote>
+<p>**BorderTypes.Default：**默认边界处理。
+**BorderTypes.Replicate：**使用边界像素的复制值填充。
+**BorderTypes.Reflect：**边界像素反射填充。
+**BorderTypes.Reflect101：**类似于 Reflect，但边界反射方式有所不同。
+**BorderTypes.Constant：**使用常数填充超出部分，常数值可以通过 Cv2.CopyMakeBorder() 设置</p>
+</blockquote>
+</blockquote>
+<p><strong>算子使用注意事项</strong></p>
+<blockquote>
+<p><strong>高斯核大小的选择</strong>：高斯核必须是奇数。例如：3x3、5x5、7x7 等。<strong>偶数大小的核会导致错误</strong>。</p>
+<p><strong>标准差选择</strong>：sigmaX 和 sigmaY 控制模糊效果的强弱。较大的标准差会产生更强的模糊效果。通常，sigmaX 和 sigmaY 设置相同即可。如果需要不同的模糊效果，可以为 sigmaX 和 sigmaY 设置不同的值。</p>
+<p><strong>边界处理</strong>：边界区域的像素处理方式会影响结果。一般情况下使用 Replicate 或 Reflect，避免使用 Constant，以免图像出现明显的边缘效应。</p>
+<p><strong>处理速度</strong>：较大的高斯核和较大的图像会导致更慢的处理速度。因此，应根据需要调整核大小以获得性能和效果之间的平衡。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> cv2</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 读取图像</span></span>
+<span class="line"><span style="color:#E1E4E8">src </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> cv2.imread(</span><span style="color:#9ECBFF">"image.jpg"</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 检查图像是否加载成功</span></span>
+<span class="line"><span style="color:#F97583">if</span><span style="color:#E1E4E8"> src </span><span style="color:#F97583">is</span><span style="color:#79B8FF"> None</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#79B8FF">    print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"图像加载失败！"</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">    exit</span><span style="color:#E1E4E8">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 设置高斯核大小和标准差</span></span>
+<span class="line"><span style="color:#E1E4E8">ksize </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> (</span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">)  </span><span style="color:#6A737D"># 高斯核大小，必须是奇数</span></span>
+<span class="line"><span style="color:#E1E4E8">sigmaX </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 1.5</span><span style="color:#6A737D">    # 水平方向标准差</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 应用高斯模糊</span></span>
+<span class="line"><span style="color:#E1E4E8">dst </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> cv2.GaussianBlur(src, ksize, sigmaX)</span><span style="color:#6A737D">#src是读取的图像</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 显示原图和模糊后的图像</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.imshow(</span><span style="color:#9ECBFF">"Original Image"</span><span style="color:#E1E4E8">, src)</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.imshow(</span><span style="color:#9ECBFF">"Gaussian Blurred Image"</span><span style="color:#E1E4E8">, dst)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 等待键盘输入并关闭所有窗口</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.waitKey(</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">cv2.destroyAllWindows()</span></span>
+<span class="line"></span></code></pre>
+<h2 id="3图像的裁剪与缩放">3.<strong>图像的裁剪与缩放</strong></h2>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2026 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="/rss.xml">RSS</a> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html>  

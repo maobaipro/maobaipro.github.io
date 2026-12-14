@@ -1,0 +1,825 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>用 pandas 清洗、分组和合并表格数据 · 李垚璐 · Yaolu Li</title><meta name="description" content="李垚璐的编程笔记《用 pandas 清洗、分组和合并表格数据》，首发于 CSDN。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/csdn/144112261/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="用 pandas 清洗、分组和合并表格数据 · 李垚璐 · Yaolu Li"><meta property="og:description" content="李垚璐的编程笔记《用 pandas 清洗、分组和合并表格数据》，首发于 CSDN。"><meta property="og:url" content="https://maobaipro.github.io/blog/csdn/144112261/"><link rel="stylesheet" href="/_astro/_page_.FK7p_f-M.css" />
+<style>.contents[data-astro-cid-rxkyqzdw]{margin-bottom:2rem;font-size:.95rem;color:var(--accent)}summary[data-astro-cid-rxkyqzdw]{cursor:pointer;font-weight:600}.contents[data-astro-cid-rxkyqzdw] nav[data-astro-cid-rxkyqzdw]{display:grid;gap:.3rem;padding:.7rem 0 0;border-left:2px solid var(--line)}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw]{padding-left:1rem;overflow-wrap:anywhere}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw].nested{padding-left:2rem;font-size:.91rem}.contents[data-astro-cid-rxkyqzdw] a[data-astro-cid-rxkyqzdw]:hover{text-decoration:underline}
+</style>
+<link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
+<link rel="stylesheet" href="/_astro/_slug_.yuhQXBlN.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/#csdn" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> CSDN 笔记</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>用 pandas 清洗、分组和合并表格数据</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2024-11-28T07:14:32.000Z" data-astro-cid-gjtny2mx>2024/11/28</time> <a class="original" href="https://blog.csdn.net/2402_86273932/article/details/144112261" data-astro-cid-gjtny2mx>CSDN 原文 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M5 19 19 5M6 5h13v13"></path> </svg></a>    </div> </header>  <div class="post-body prose max-w-none manuscript" data-astro-cid-gjtny2mx> <details class="contents not-prose" data-astro-cid-rxkyqzdw> <summary data-astro-cid-rxkyqzdw>文章目录</summary> <nav aria-label="文章目录" data-astro-cid-rxkyqzdw> <a href="#前言pandas库的导入" data-astro-cid-rxkyqzdw>前言：pandas库的导入</a><a class="nested" href="#零数据结构" data-astro-cid-rxkyqzdw>零，数据结构</a><a class="nested" href="#一表格数据的读取与写入" data-astro-cid-rxkyqzdw>一，表格数据的读取与写入</a><a class="nested" href="#二数据表信息查看" data-astro-cid-rxkyqzdw>二、数据表信息查看</a><a class="nested" href="#三数据加载与基本统计" data-astro-cid-rxkyqzdw>三、数据加载与基本统计</a><a class="nested" href="#四数据过滤与排序" data-astro-cid-rxkyqzdw>四，数据过滤与排序</a><a class="nested" href="#五数据表清洗" data-astro-cid-rxkyqzdw>五、数据表清洗</a><a class="nested" href="#六数据聚合与分组" data-astro-cid-rxkyqzdw>六，数据聚合与分组</a><a class="nested" href="#七数据合并与连接" data-astro-cid-rxkyqzdw>七，数据合并与连接</a> </nav> </details><h2 id="前言pandas库的导入">前言：pandas库的导入</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> numpy </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> np</span></span>
+<span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> pandas </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> pd</span></span></code></pre>
+<h3 id="零数据结构">零，数据结构</h3>
+<h4 id="1series-一维数组带有标签索引">1.<strong>Series</strong>: 一维数组，带有标签（索引）</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> pandas </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> pd</span></span>
+<span class="line"><span style="color:#E1E4E8">s </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.Series([</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">], </span><span style="color:#FFAB70">index</span><span style="color:#F97583">=</span><span style="color:#E1E4E8">[</span><span style="color:#9ECBFF">'a'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'b'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'c'</span><span style="color:#E1E4E8">])</span><span style="color:#6A737D">#index 作为索引</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(s)</span></span>
+<span class="line"><span style="color:#6A737D"># 访问元素</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(s[</span><span style="color:#9ECBFF">'a'</span><span style="color:#E1E4E8">])  </span><span style="color:#6A737D"># 按索引取值，打印出１</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(s[</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">])    </span><span style="color:#6A737D"># 按位置取值，打印出１</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 常用操作</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(s.mean())       </span><span style="color:#6A737D"># 计算平均值</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(s.sum())        </span><span style="color:#6A737D"># 计算总和</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(s[s </span><span style="color:#F97583">></span><span style="color:#79B8FF"> 15</span><span style="color:#E1E4E8">])      </span><span style="color:#6A737D"># 筛选大于 15 的值</span></span></code></pre>
+<h4 id="2dataframe-二维表格型数据类似-excel-表格二维表格">2.Dataframe: 二维表格型数据，类似 Excel 表格（二维表格）</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 创建 DataFrame</span></span>
+<span class="line"><span style="color:#E1E4E8">data </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Name'</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">'Alice'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Charlie'</span><span style="color:#E1E4E8">],</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Age'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">25</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">30</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">35</span><span style="color:#E1E4E8">],</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Score'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">85</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">90</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">95</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#E1E4E8">df </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame(data) </span><span style="color:#6A737D"># Name Age Score作为列</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df)</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">打印结果</span></span>
+<span class="line"><span style="color:#9ECBFF">      Name  Age  Score</span></span>
+<span class="line"><span style="color:#9ECBFF">0    Alice   25     85</span></span>
+<span class="line"><span style="color:#9ECBFF">1      Bob   30     90</span></span>
+<span class="line"><span style="color:#9ECBFF">2  Charlie   35     95</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#6A737D"># 查看表结构</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.shape)  </span><span style="color:#6A737D"># 行数、列数</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.columns)  </span><span style="color:#6A737D"># 列名</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.index)  </span><span style="color:#6A737D"># 行索引</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">(3, 3)</span></span>
+<span class="line"><span style="color:#9ECBFF">Index(['Name', 'Age', 'Score'], dtype='object')</span></span>
+<span class="line"><span style="color:#9ECBFF">RangeIndex(start=0, stop=3, step=1)</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h3 id="一表格数据的读取与写入">一，表格数据的读取与写入</h3>
+<h4 id="11读取文件pdread_csv">1.1读取文件(pd.read_csv())</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D">#打开CSV文件</span></span>
+<span class="line"><span style="color:#E1E4E8">titanic </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.read_csv(</span><span style="color:#9ECBFF">"路径／文件.csv"</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D">#打开Excel文件</span></span>
+<span class="line"><span style="color:#E1E4E8">titanic </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.read_excel(</span><span style="color:#9ECBFF">"titanic.xlsx"</span><span style="color:#E1E4E8">,</span><span style="color:#FFAB70">sheet_name</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "passengers"</span><span style="color:#E1E4E8">)</span><span style="color:#6A737D">#打开命名为“passengers”的sheet</span></span></code></pre>
+<h4 id="12写入文件titanicto_excel">1.2写入文件(titanic.to_excel())</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D">#存储文件</span></span>
+<span class="line"><span style="color:#E1E4E8">titanic.to_excel(</span><span style="color:#9ECBFF">"titanic.xlsx"</span><span style="color:#E1E4E8">,</span><span style="color:#FFAB70">sheet_name</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "passengers"</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">index</span><span style="color:#F97583"> =</span><span style="color:#79B8FF"> False</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#6A737D">#命名为乘客，而不是默认的 Sheet 1</span></span>
+<span class="line"><span style="color:#6A737D">#index = False 表示不在导出的 Excel 文件中包含行索引</span></span></code></pre>
+<h3 id="二数据表信息查看">二、数据表信息查看</h3>
+<h4 id="0检查重复和缺失">0.检查重复和缺失</h4>
+<blockquote>
+<p>df.duplicated()   返回布尔值，标记重复行</p>
+<p>df.duplicated().sum() 统计重复行数量</p>
+<p>df.drop_duplicates() 删除所有完全重复的行，只保留第一次出现的</p>
+<p>df.drop_duplicates(subset=[‘Name’, ‘Age’]) subset 设置只根据某些列判断重复</p>
+<h4 id="总结drop_duplicates-的用法">总结：<code>drop_duplicates</code> 的用法</h4>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>参数</th><th>说明</th></tr></thead><tbody><tr><td><code>subset</code></td><td>指定用来判断重复的列，默认使用所有列</td></tr><tr><td><code>keep</code></td><td>保留重复行中哪一行，<code>'first'</code>（默认）保留第一行，<code>'last'</code> 保留最后一行，<code>False</code> 删除所有重复行</td></tr><tr><td><code>inplace</code></td><td>是否在原 DataFrame 上直接修改，默认为 <code>False</code></td></tr></tbody></table>
+<h4 id="总结检查和处理的常用方法"><strong>总结：检查和处理的常用方法</strong></h4>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>操作</th><th>方法</th><th>功能说明</th></tr></thead><tbody><tr><td>检查是否有缺失值</td><td><code>df.isnull().any().any()</code></td><td>检查是否有任意缺失值</td></tr><tr><td>每列缺失值计数</td><td><code>df.isnull().sum()</code></td><td>查看每列缺失值数量</td></tr><tr><td>删除含缺失值的行</td><td><code>df.dropna()</code></td><td>删除任何含缺失值的行</td></tr><tr><td>删除含缺失值的列</td><td><code>df.dropna(axis=1)</code></td><td>删除任何含缺失值的列</td></tr><tr><td>填充缺失值</td><td><code>df.fillna(value)</code></td><td>用指定值或方法填充缺失值</td></tr><tr><td>检查重复行</td><td><code>df.duplicated()</code></td><td>返回布尔值标记重复行</td></tr><tr><td>删除重复行</td><td><code>df.drop_duplicates()</code></td><td>删除重复行</td></tr></tbody></table>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.isnull().sum())  </span><span style="color:#6A737D"># 每列缺失值计数</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.duplicated().sum())  </span><span style="color:#6A737D"># 检查重复行数量</span></span>
+<span class="line"><span style="color:#6A737D"># 检查重复行</span></span>
+<span class="line"><span style="color:#E1E4E8">is_duplicated </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.duplicated()  </span><span style="color:#6A737D"># 返回布尔值，标记重复行</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(is_duplicated)</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">0    False</span></span>
+<span class="line"><span style="color:#9ECBFF">1    False</span></span>
+<span class="line"><span style="color:#9ECBFF">2    False</span></span>
+<span class="line"><span style="color:#9ECBFF">3     True</span></span>
+<span class="line"><span style="color:#9ECBFF">dtype: bool</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> pandas </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> pd</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 创建示例 DataFrame</span></span>
+<span class="line"><span style="color:#E1E4E8">data </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Name'</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">'Alice'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Alice'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Charlie'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">],</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Age'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">24</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">27</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">24</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">22</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">27</span><span style="color:#E1E4E8">],</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Score'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">85</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">90</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">85</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">95</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">88</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#E1E4E8">df </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame(data)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"原始数据："</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df)</span></span>
+<span class="line"><span style="color:#E1E4E8">原始数据：</span></span>
+<span class="line"><span style="color:#E1E4E8">      Name  Age  Score</span></span>
+<span class="line"><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">    Alice   </span><span style="color:#79B8FF">24</span><span style="color:#79B8FF">     85</span></span>
+<span class="line"><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">      Bob   </span><span style="color:#79B8FF">27</span><span style="color:#79B8FF">     90</span></span>
+<span class="line"><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">    Alice   </span><span style="color:#79B8FF">24</span><span style="color:#79B8FF">     85</span></span>
+<span class="line"><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">  Charlie   </span><span style="color:#79B8FF">22</span><span style="color:#79B8FF">     95</span></span>
+<span class="line"><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">      Bob   </span><span style="color:#79B8FF">27</span><span style="color:#79B8FF">     88</span></span>
+<span class="line"><span style="color:#6A737D"># 删除完全重复的行</span></span>
+<span class="line"><span style="color:#E1E4E8">df_no_duplicates </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.drop_duplicates()</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">"删除所有重复行后："</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df_no_duplicates)</span></span>
+<span class="line"><span style="color:#E1E4E8">删除所有重复行后：</span></span>
+<span class="line"><span style="color:#E1E4E8">      Name  Age  Score</span></span>
+<span class="line"><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">    Alice   </span><span style="color:#79B8FF">24</span><span style="color:#79B8FF">     85</span></span>
+<span class="line"><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">      Bob   </span><span style="color:#79B8FF">27</span><span style="color:#79B8FF">     90</span></span>
+<span class="line"><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">  Charlie   </span><span style="color:#79B8FF">22</span><span style="color:#79B8FF">     95</span></span>
+<span class="line"><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">      Bob   </span><span style="color:#79B8FF">27</span><span style="color:#79B8FF">     88</span></span>
+<span class="line"></span></code></pre>
+<h4 id="1维度查看dfshape">1.维度查看(df.shape)</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.shape</span></span></code></pre>
+<h4 id="2数据表基本信息维度列名称数据格式所占空间等dfinfo">2.数据表基本信息（维度、列名称、数据格式、所占空间等）(df.info())</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.info()</span></span>
+<span class="line"><span style="color:#6A737D">#示例如下</span></span>
+<span class="line"><span style="color:#F97583">&#x3C;class</span><span style="color:#9ECBFF"> 'pandas.core.frame.DataFrame'</span><span style="color:#F97583">></span></span>
+<span class="line"><span style="color:#E1E4E8">RangeIndex: </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8"> entries, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8"> to </span><span style="color:#79B8FF">4</span></span>
+<span class="line"><span style="color:#E1E4E8">Data columns (total </span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8"> columns):</span></span>
+<span class="line"><span style="color:#6A737D"> #   Column  Non-Null Count  Dtype</span></span>
+<span class="line"><span style="color:#FDAEB7;font-style:italic">--</span><span style="color:#F97583">-</span><span style="color:#FDAEB7;font-style:italic">  ------</span><span style="color:#FDAEB7;font-style:italic">  --------------</span><span style="color:#FDAEB7;font-style:italic">  ----</span><span style="color:#F97583">-</span></span>
+<span class="line"><span style="color:#79B8FF"> 0</span><span style="color:#E1E4E8">   Name    </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8"> non</span><span style="color:#F97583">-</span><span style="color:#E1E4E8">null      </span><span style="color:#79B8FF">object</span></span>
+<span class="line"><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">   Age     </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8"> non</span><span style="color:#F97583">-</span><span style="color:#E1E4E8">null      int64</span></span>
+<span class="line"><span style="color:#79B8FF"> 2</span><span style="color:#E1E4E8">   Height  </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8"> non</span><span style="color:#F97583">-</span><span style="color:#E1E4E8">null      int64</span></span>
+<span class="line"><span style="color:#79B8FF"> 3</span><span style="color:#E1E4E8">   Weight  </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8"> non</span><span style="color:#F97583">-</span><span style="color:#E1E4E8">null      int64</span></span>
+<span class="line"><span style="color:#E1E4E8">dtypes: int64(</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">), </span><span style="color:#79B8FF">object</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">memory usage: </span><span style="color:#79B8FF">288.0</span><span style="color:#F97583">+</span><span style="color:#79B8FF"> bytes</span></span>
+<span class="line"><span style="color:#79B8FF">None</span></span></code></pre>
+<h4 id="3查看所有行的行索引名dfindex--dfindexvalues">3.查看所有行的行索引名(df.index / df.index.values)</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">row_indx_name_1 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.index</span><span style="color:#6A737D"># 得到一个对象</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(row_indx_name_1)</span></span>
+<span class="line"><span style="color:#6A737D">#RangeIndex(start=0, stop=5, step=1)</span></span>
+<span class="line"><span style="color:#6A737D"># df.index.values 返回的是一个 NumPy 数组，包含 DataFrame 的所有行索引值</span></span>
+<span class="line"><span style="color:#E1E4E8">row_indx_name_2 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.index.values </span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(row_indx_name_2)</span></span>
+<span class="line"><span style="color:#6A737D">#[0 1 2 3 4] 这表示默认情况下，Pandas 为每行分配了从 0 开始的整数索引</span></span>
+<span class="line"><span style="color:#9ECBFF">'''自定义索引</span></span>
+<span class="line"><span style="color:#9ECBFF">df.set_index('Name', inplace=True)  # 设置 'Name' 列为索引 </span></span>
+<span class="line"><span style="color:#9ECBFF">row_indx_name_2 = df.index.values</span></span>
+<span class="line"><span style="color:#9ECBFF">print(row_indx_name_2)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h5 id="31-将索引转换为列表tolist">3.1 将索引转换为列表(tolist())</h5>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 将索引值转换为列表，可以直接使用 tolist() 方法</span></span>
+<span class="line"><span style="color:#E1E4E8">row_indx_name_list </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.index.values.tolist()</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(row_indx_name_list)</span></span>
+<span class="line"><span style="color:#6A737D"># [0, 1, 2, 3, 4]</span></span></code></pre>
+<h4 id="4查看所有列的列索引名dfcolumns--dfcolumnsvalues">4.查看所有列的列索引名(df.columns / df.columns.values)</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.columns </span><span style="color:#6A737D"># 得到的是一个series对象</span></span>
+<span class="line"><span style="color:#6A737D">#Index(['Name', 'Age', 'Height', 'Weight'], dtype='object')</span></span>
+<span class="line"><span style="color:#E1E4E8">df.columns.values </span><span style="color:#6A737D"># 得到的是一个列表</span></span>
+<span class="line"><span style="color:#6A737D">#['Name' 'Age' 'Height' 'Weight']</span></span></code></pre>
+<h4 id="5定位表格中的指定元素dfat--dfiat--dfloc--dfiloc">5.定位表格中的指定元素(df.at[] / df.iat[] / df.loc[] / df.iloc[])</h4>
+<blockquote>
+<h4 id="总结dfloc-常见操作"><strong>总结：<code>df.loc</code> 常见操作</strong></h4>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>操作</th><th>示例代码</th><th>说明</th></tr></thead><tbody><tr><td>选择单行数据</td><td><code>df.loc[1]</code></td><td>通过行标签选择单行数据</td></tr><tr><td>选择多行数据</td><td><code>df.loc[0:2]</code></td><td>选择多行数据（行标签范围）</td></tr><tr><td>根据条件选择行</td><td><code>df.loc[df['Score'] > 80]</code></td><td>根据条件筛选行数据</td></tr><tr><td>选择单列数据</td><td><code>df.loc[:, 'Name']</code></td><td>选择某一列的数据</td></tr><tr><td>选择多列数据</td><td><code>df.loc[:, ['Name', 'Age']]</code></td><td>选择多列数据</td></tr><tr><td>同时选择行和列</td><td><code>df.loc[1, 'Score']</code></td><td>选择指定行列交点的单个数据</td></tr><tr><td>修改单个数据</td><td><code>df.loc[1, 'Score'] = 95</code></td><td>修改某行某列的数据</td></tr><tr><td>修改多行多列的数据</td><td><code>df.loc[df['Score'] &#x3C; 70, 'Score'] = 70</code></td><td>修改符合条件的多行多列的数据</td></tr></tbody></table>
+<h4 id="总结dfiloc-常见操作"><strong>总结：<code>df.iloc</code> 常见操作</strong></h4>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>操作</th><th>示例代码</th><th>说明</th></tr></thead><tbody><tr><td>选择单行数据</td><td><code>df.iloc[1]</code></td><td>通过行位置选择单行数据</td></tr><tr><td>选择多行数据</td><td><code>df.iloc[0:3]</code></td><td>选择多行数据（行位置范围）</td></tr><tr><td>选择单列数据</td><td><code>df.iloc[:, 1]</code></td><td>选择某一列的数据</td></tr><tr><td>选择多列数据</td><td><code>df.iloc[:, [0, 2]]</code></td><td>选择多列数据</td></tr><tr><td>同时选择行和列</td><td><code>df.iloc[1, 2]</code></td><td>选择指定行列交点的单个数据</td></tr><tr><td>使用负索引</td><td><code>df.iloc[-1]</code></td><td>选择倒数第1行（或倒数第N行）</td></tr></tbody></table>
+</blockquote>
+<blockquote>
+<p>要在pandas.DataFrame中的任何位置检索或更改数据，可以使用<strong>at，iat，loc，iloc。</strong></p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.at[</span><span style="color:#9ECBFF">'行标签名'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'列标签名'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iat[</span><span style="color:#9ECBFF">'行索引号'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'列索引号'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#E1E4E8"> </span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'行标签名'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'列标签名'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iloc[行索引数字, 列索引数字])</span></span>
+<span class="line"><span style="color:#E1E4E8"> </span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'行标签名1'</span><span style="color:#E1E4E8">:</span><span style="color:#9ECBFF">'行标签名2'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'列标签名1'</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">'列标签名2'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iloc[行索引数字1:行索引数字2, 列索引数字1:列索引数字2])</span></span></code></pre>
+<ul>
+<li>
+<p>位置的指定方法</p>
+<ul>
+<li>at，loc：行标签（行名），列标签（列名）</li>
+<li>iat，iloc：行号，列号</li>
+</ul>
+</li>
+<li>
+<p>选择和获取/更改的数据</p>
+<ul>
+<li>at，iat：单个元素的值</li>
+<li>loc，iloc：单个元素和多个元素
+<ul>
+<li>选择的行/列的获取和修改</li>
+<li>列表和切片的范围指定</li>
+</ul>
+</li>
+</ul>
+<p>注意事项：</p>
+</li>
+<li>
+<p>at和iat的处理速度比loc和iloc更快</p>
+</li>
+<li>
+<p>如果要通过组合标签和数字来指定位置，请在index或column处或loc处组合（末尾说明）</p>
+</li>
+</ul>
+<h5 id="51-atiat选择获取和更改单个元素的值">5.1 at，iat：选择，获取和更改单个元素的值</h5>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D">#at的使用</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.at[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.at[</span><span style="color:#9ECBFF">'Dave'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'state'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># 42</span></span>
+<span class="line"><span style="color:#6A737D"># TX</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">df.at[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 60</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.at[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># 60</span></span>
+<span class="line"><span style="color:#6A737D">#iat的使用</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iat[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iat[</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># 60</span></span>
+<span class="line"><span style="color:#6A737D"># TX</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">df.iat[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 42</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iat[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># 42</span></span></code></pre>
+<h5 id="52-lociloc选择获取和更改单个和多个元素的值">5.2 loc，iloc：选择，获取和更改单个和多个元素的值</h5>
+<blockquote>
+<p>loc和iloc通过指定范围不仅可以选择单个值，还可以选择多个数据。</p>
+<p>loc通过行和列标签指定位置，而iloc通过行和列编号指定位置。</p>
+</blockquote>
+<h6 id="选择单个元素的值">选择单个元素的值</h6>
+<p>访问单个值时，它与at和iat相同。 但at和iat的处理速度更快。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iloc[</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># 42</span></span>
+<span class="line"><span style="color:#6A737D"># TX</span></span></code></pre>
+<p>除了查看数据外，还可以在该位置设置（替换）新值</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.loc[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 60</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># 60</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">df.iloc[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 42</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iloc[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># 42</span></span></code></pre>
+<h6 id="选择多个元素值">选择多个元素值</h6>
+<p>要访问多个值，<strong>在列表[x，y]或切片[start:stop:step]中指定数据的范围和位置</strong>。<strong>引用的值将是pandas.Series或pandas.DataFrame</strong>。</p>
+<p>切片的写入方式与普通切片相同。step可以省略。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">:</span><span style="color:#9ECBFF">'Dave'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">:</span><span style="color:#9ECBFF">'Dave'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">]))</span></span>
+<span class="line"><span style="color:#6A737D"># name</span></span>
+<span class="line"><span style="color:#6A737D"># Bob        42</span></span>
+<span class="line"><span style="color:#6A737D"># Charlie    18</span></span>
+<span class="line"><span style="color:#6A737D"># Dave       68</span></span>
+<span class="line"><span style="color:#6A737D"># Name: age, dtype: int64</span></span>
+<span class="line"><span style="color:#6A737D"># &#x3C;class 'pandas.core.series.Series'></span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.loc[:</span><span style="color:#9ECBFF">'Dave'</span><span style="color:#E1E4E8">, [</span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'point'</span><span style="color:#E1E4E8">]])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(df.loc[:</span><span style="color:#9ECBFF">'Dave'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">:</span><span style="color:#9ECBFF">'point'</span><span style="color:#E1E4E8">]))</span></span>
+<span class="line"><span style="color:#6A737D">#          age  point</span></span>
+<span class="line"><span style="color:#6A737D"># name               </span></span>
+<span class="line"><span style="color:#6A737D"># Alice     24     64</span></span>
+<span class="line"><span style="color:#6A737D"># Bob       42     92</span></span>
+<span class="line"><span style="color:#6A737D"># Charlie   18     70</span></span>
+<span class="line"><span style="color:#6A737D"># Dave      68     70</span></span>
+<span class="line"><span style="color:#6A737D"># &#x3C;class 'pandas.core.frame.DataFrame'></span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iloc[:</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, [</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">]])</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(df.iloc[:</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, [</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">]]))</span></span>
+<span class="line"><span style="color:#6A737D">#          age  point</span></span>
+<span class="line"><span style="color:#6A737D"># name               </span></span>
+<span class="line"><span style="color:#6A737D"># Alice     24     64</span></span>
+<span class="line"><span style="color:#6A737D"># Bob       42     92</span></span>
+<span class="line"><span style="color:#6A737D"># Charlie   18     70</span></span>
+<span class="line"><span style="color:#6A737D"># &#x3C;class 'pandas.core.frame.DataFrame'></span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">:</span><span style="color:#9ECBFF">'Dave'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># name</span></span>
+<span class="line"><span style="color:#6A737D"># Bob        20</span></span>
+<span class="line"><span style="color:#6A737D"># Charlie    30</span></span>
+<span class="line"><span style="color:#6A737D"># Dave       40</span></span>
+<span class="line"><span style="color:#6A737D"># Name: age, dtype: int64</span></span></code></pre>
+<h6 id="选择行列">选择行/列</h6>
+<p>若要选择行或列，<strong>可以使用直接索引引用df []</strong>，但只能在以下指定方法中使用。</p>
+<ul>
+<li>行选择：行名和行号的切片</li>
+<li>列选择：列名称或列名称列表</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">:</span><span style="color:#9ECBFF">'Ellen'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D">#          age state  point</span></span>
+<span class="line"><span style="color:#6A737D"># name                     </span></span>
+<span class="line"><span style="color:#6A737D"># Bob       20    CA     92</span></span>
+<span class="line"><span style="color:#6A737D"># Charlie   30    CA     70</span></span>
+<span class="line"><span style="color:#6A737D"># Dave      40    TX     70</span></span>
+<span class="line"><span style="color:#6A737D"># Ellen     24    CA     88</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df[:</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D">#          age state  point</span></span>
+<span class="line"><span style="color:#6A737D"># name                     </span></span>
+<span class="line"><span style="color:#6A737D"># Alice     24    NY     64</span></span>
+<span class="line"><span style="color:#6A737D"># Bob       20    CA     92</span></span>
+<span class="line"><span style="color:#6A737D"># Charlie   30    CA     70</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df[</span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">])</span></span>
+<span class="line"><span style="color:#6A737D"># name</span></span>
+<span class="line"><span style="color:#6A737D"># Alice      24</span></span>
+<span class="line"><span style="color:#6A737D"># Bob        20</span></span>
+<span class="line"><span style="color:#6A737D"># Charlie    30</span></span>
+<span class="line"><span style="color:#6A737D"># Dave       40</span></span>
+<span class="line"><span style="color:#6A737D"># Ellen      24</span></span>
+<span class="line"><span style="color:#6A737D"># Frank      30</span></span>
+<span class="line"><span style="color:#6A737D"># Name: age, dtype: int64</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df[[</span><span style="color:#9ECBFF">'age'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'point'</span><span style="color:#E1E4E8">]])</span></span>
+<span class="line"><span style="color:#6A737D">#          age  point</span></span>
+<span class="line"><span style="color:#6A737D"># name               </span></span>
+<span class="line"><span style="color:#6A737D"># Alice     24     64</span></span>
+<span class="line"><span style="color:#6A737D"># Bob       20     92</span></span>
+<span class="line"><span style="color:#6A737D"># Charlie   30     70</span></span>
+<span class="line"><span style="color:#6A737D"># Dave      40     70</span></span>
+<span class="line"><span style="color:#6A737D"># Ellen     24     88</span></span>
+<span class="line"><span style="color:#6A737D"># Frank     30     57</span></span></code></pre>
+<blockquote>
+<p>当使用loc和iloc选择行或列时，可以比索引df []更灵活地指定它。
+在loc和iloc中省略该列，则它将是行引用。可以选择无法通过索引引用完成的单行，也可以选择列表中的多行。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">])</span><span style="color:#6A737D">#打印单行</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(df.loc[</span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">]))</span></span>
+<span class="line"><span style="color:#6A737D"># age      20</span></span>
+<span class="line"><span style="color:#6A737D"># state    CA</span></span>
+<span class="line"><span style="color:#6A737D"># point    92</span></span>
+<span class="line"><span style="color:#6A737D"># Name: Bob, dtype: object</span></span>
+<span class="line"><span style="color:#6A737D"># &#x3C;class 'pandas.core.series.Series'></span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df.iloc[[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">]])</span><span style="color:#6A737D">#打印索引为１-４的行</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">type</span><span style="color:#E1E4E8">(df.iloc[[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">]]))</span></span>
+<span class="line"><span style="color:#6A737D">#        age state  point</span></span>
+<span class="line"><span style="color:#6A737D"># name                   </span></span>
+<span class="line"><span style="color:#6A737D"># Bob     20    CA     92</span></span>
+<span class="line"><span style="color:#6A737D"># Ellen   24    CA     88</span></span>
+<span class="line"><span style="color:#6A737D"># &#x3C;class 'pandas.core.frame.DataFrame'></span></span></code></pre>
+<h6 id="删除行与列-dfdrop">删除行与列 df.drop()</h6>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.drop(</span><span style="color:#FFAB70">columns</span><span style="color:#F97583">=</span><span style="color:#E1E4E8">[</span><span style="color:#9ECBFF">'Grade'</span><span style="color:#E1E4E8">], </span><span style="color:#FFAB70">inplace</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">)  </span><span style="color:#6A737D"># 删除列</span></span>
+<span class="line"><span style="color:#E1E4E8">df.drop(</span><span style="color:#FFAB70">index</span><span style="color:#F97583">=</span><span style="color:#E1E4E8">[</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">], </span><span style="color:#FFAB70">inplace</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">)  </span><span style="color:#6A737D"># 删除行</span></span></code></pre>
+<h4 id="6每一列数据的格式dfdtypes">6.每一列数据的格式(df.dtypes)</h4>
+<h4 id="7某一列格式dfbdtype">7.某一列格式(df[‘B’].dtype)</h4>
+<h4 id="9查看某一列的所有值df-values">9.查看某一列的所有值(df[” “].values)</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df[</span><span style="color:#9ECBFF">"姓名"</span><span style="color:#E1E4E8">].values</span></span>
+<span class="line"><span style="color:#6A737D"># df["姓名"] 提取的是一个 Pandas Series 对象。</span></span>
+<span class="line"><span style="color:#6A737D"># df["姓名"].values 返回的是一个 NumPy 数组，数据类型是 numpy.ndarray。</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">姓名列的值（NumPy 数组）：</span></span>
+<span class="line"><span style="color:#9ECBFF">['张三' '李四' '王五' '赵六']</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h4 id="10查看第i行的数据dfilocivalues">10.查看第i行的数据(df.iloc[i].values)</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">row_i </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.iloc[</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">].values </span><span style="color:#6A737D">#获取第3行数据</span></span></code></pre>
+<h4 id="11空值dfisnull">11.空值(df.isnull())</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.isnull()</span></span>
+<span class="line"><span style="color:#6A737D">#df.isnull() 是一个非常有用的 pandas 方法，它会返回一个与原 DataFrame 形状相同的布尔值 DataFrame，其中每个元素表示该位置的值是否为 NaN（空值）。如果是空值，返回 True，否则返回 False。</span></span></code></pre>
+<h4 id="12查看某一列空值">12.查看某一列空值</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df[</span><span style="color:#9ECBFF">'B'</span><span style="color:#E1E4E8">].isnull()</span></span></code></pre>
+<h4 id="13查看某一列的唯一值">13.查看某一列的唯一值</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df[</span><span style="color:#9ECBFF">'B'</span><span style="color:#E1E4E8">].unique()</span></span></code></pre>
+<h4 id="14查看数据表的值">14.查看数据表的值</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.values </span></span></code></pre>
+<h4 id="16查看前5行数据后5行数据dfhead--dftail">16.查看前5行数据、后5行数据(df.head() / df.tail() )</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.head() </span><span style="color:#6A737D">#默认前5行数据</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">df.tail()    </span><span style="color:#6A737D">#默认后5行数据</span></span></code></pre>
+<h4 id="17-选择满足特定条件的行">17. 选择满足特定条件的行</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> pandas </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> pd</span></span>
+<span class="line"><span style="color:#E1E4E8"> </span></span>
+<span class="line"><span style="color:#E1E4E8">dataframe</span><span style="color:#F97583">=</span><span style="color:#E1E4E8">pd.DataFrame({</span><span style="color:#9ECBFF">"a"</span><span style="color:#E1E4E8">:[</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">,</span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">,</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">],</span><span style="color:#9ECBFF">"b"</span><span style="color:#E1E4E8">:[</span><span style="color:#9ECBFF">"aaa"</span><span style="color:#E1E4E8">,</span><span style="color:#9ECBFF">"bbb"</span><span style="color:#E1E4E8">,</span><span style="color:#9ECBFF">"ccc"</span><span style="color:#E1E4E8">]}) </span></span>
+<span class="line"><span style="color:#E1E4E8"> </span></span>
+<span class="line"><span style="color:#6A737D">#选取 属性“a” 中 大于1的行：</span></span>
+<span class="line"><span style="color:#E1E4E8">dataframe[dataframe.a</span><span style="color:#F97583">></span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#6A737D">#   a    b</span></span>
+<span class="line"><span style="color:#6A737D">#1  2  bbb</span></span>
+<span class="line"><span style="color:#6A737D">#2  3  ccc</span></span>
+<span class="line"><span style="color:#E1E4E8"> </span></span>
+<span class="line"><span style="color:#6A737D">#选取 属性“a” 中 大于1的 “b”列</span></span>
+<span class="line"><span style="color:#E1E4E8">dataframe[</span><span style="color:#9ECBFF">"b"</span><span style="color:#E1E4E8">][dataframe.a</span><span style="color:#F97583">></span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#6A737D">#1    bbb</span></span>
+<span class="line"><span style="color:#6A737D">#2    ccc</span></span>
+<span class="line"><span style="color:#6A737D">#Name: b, dtype: object</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8"> </span></span>
+<span class="line"><span style="color:#6A737D">#选取属性“b”在list 中 行</span></span>
+<span class="line"><span style="color:#79B8FF">list</span><span style="color:#F97583">=</span><span style="color:#E1E4E8">[</span><span style="color:#9ECBFF">"aaa"</span><span style="color:#E1E4E8">,</span><span style="color:#9ECBFF">"ccc"</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#E1E4E8">dataframe[dataframe.b.isin(</span><span style="color:#79B8FF">list</span><span style="color:#E1E4E8">)]</span></span>
+<span class="line"><span style="color:#6A737D">#使用 isin() 方法检查 b 列中的值是否在给定的列表 list 中。isin() 返回一个布尔值系列，表示每行的 b 值是否在列表中。然后，使用这个布尔值系列来筛选出符合条件的行。</span></span>
+<span class="line"><span style="color:#6A737D">#   a    b</span></span>
+<span class="line"><span style="color:#6A737D">#0  1  aaa</span></span>
+<span class="line"><span style="color:#6A737D">#2  3  ccc</span></span></code></pre>
+<h3 id="三数据加载与基本统计">三、<strong>数据加载与基本统计</strong></h3>
+<ul>
+<li><strong>df[’  ‘].max()</strong>：返回最大值</li>
+<li><strong>df[’  ‘].min()</strong>：返回最小值</li>
+<li><strong>df[’  ‘].mean()</strong>:返回平均值</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">'Age:'</span><span style="color:#E1E4E8">,df[</span><span style="color:#9ECBFF">'Age'</span><span style="color:#E1E4E8">].max(),df[</span><span style="color:#9ECBFF">'Age'</span><span style="color:#E1E4E8">].min(),df[</span><span style="color:#9ECBFF">'Age'</span><span style="color:#E1E4E8">].mean())</span><span style="color:#6A737D">#Age的最大值，最小值，平均值</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">'Height:'</span><span style="color:#E1E4E8">,df[</span><span style="color:#9ECBFF">'Height'</span><span style="color:#E1E4E8">].max(),df[</span><span style="color:#9ECBFF">'Height'</span><span style="color:#E1E4E8">].min(),df[</span><span style="color:#9ECBFF">'Height'</span><span style="color:#E1E4E8">].mean())</span><span style="color:#6A737D">#Height的最大值，最小值，平均值</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(</span><span style="color:#9ECBFF">'Weight:'</span><span style="color:#E1E4E8">,df[</span><span style="color:#9ECBFF">'Weight'</span><span style="color:#E1E4E8">].max(),df[</span><span style="color:#9ECBFF">'Weight'</span><span style="color:#E1E4E8">].min(),df[</span><span style="color:#9ECBFF">'Weight'</span><span style="color:#E1E4E8">].mean())</span><span style="color:#6A737D">#Weight的最大值，最小值，平均值</span></span>
+<span class="line"><span style="color:#E1E4E8">age_max </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df[</span><span style="color:#9ECBFF">'Age'</span><span style="color:#E1E4E8">].max()</span></span>
+<span class="line"><span style="color:#E1E4E8">age_max_person </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df[df[</span><span style="color:#9ECBFF">'Age'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">==</span><span style="color:#E1E4E8"> age_max]</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(age_max_person)</span></span></code></pre>
+<h3 id="四数据过滤与排序">四，<strong>数据过滤与排序</strong></h3>
+<ul>
+<li><strong><code>df["Score"] > 80</code></strong>：根据条件筛选出 <code>Score</code> 列大于 80 的行。</li>
+<li><strong><code>df[df["Score"] > 80]</code></strong>：返回符合条件的子集。</li>
+<li><strong><code>sort_values(by="Score")</code></strong>：按 <code>Score</code> 列排序。</li>
+<li>按多列排序：<strong><code>by=["Score", "Student"]</code></strong>：首先按照 <code>Score</code> 排序，然后按 <code>Student</code> 排序。</li>
+<li>排序：按升序**（<code>ascending=True</code>）<strong>或降序</strong>（<code>ascending=False</code>）**排序。</li>
+<li>**<code>ascending=[False, True]</code>：<code>Score</code> <strong>列按降序排序，</strong><code>Student</code> **列按升序排序。（一一对应）</li>
+</ul>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame(pd.read_csv(path))</span></span>
+<span class="line"><span style="color:#E1E4E8">a </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.loc[df[</span><span style="color:#9ECBFF">'Score'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">></span><span style="color:#79B8FF"> 80</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#E1E4E8">new_df </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df[df[</span><span style="color:#9ECBFF">'Score'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">></span><span style="color:#79B8FF"> 80</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#E1E4E8">new_sort_df </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> new_df.sort_values(</span><span style="color:#FFAB70">by</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "Score"</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">ascending</span><span style="color:#F97583">=</span><span style="color:#79B8FF">False</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(a)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">() </span><span style="color:#6A737D">#空行分割数据</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(new_sort_df)</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">a = df.loc[df['Score'] > 80]</span></span>
+<span class="line"><span style="color:#9ECBFF">new_df = df[df['Score'] > 80] 这二者等效</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">筛选出的数据：</span></span>
+<span class="line"><span style="color:#9ECBFF">      Name  Score  Age</span></span>
+<span class="line"><span style="color:#9ECBFF">1      Bob     88   27</span></span>
+<span class="line"><span style="color:#9ECBFF">2  Charlie     92   22</span></span>
+<span class="line"><span style="color:#9ECBFF">4      Eve     85   29</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h3 id="五数据表清洗">五、数据表清洗</h3>
+<h4 id="1用-0-填充缺失值使用均值填充">1.用 0 填充缺失值／使用均值填充</h4>
+<blockquote>
+<p><strong>df_filled = df.fillna(value=0)</strong></p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> pandas </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> pd</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">data </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span><span style="color:#9ECBFF">'city'</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">'New York'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Los Angeles'</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">None</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Chicago'</span><span style="color:#E1E4E8">],</span></span>
+<span class="line"><span style="color:#9ECBFF">        'price'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">100</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">None</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">200</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">None</span><span style="color:#E1E4E8">]}</span></span>
+<span class="line"><span style="color:#E1E4E8">df </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame(data)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 用0填充空值</span></span>
+<span class="line"><span style="color:#6A737D"># None 或 NaN 值被替换为 0，因此 city 和 price 中的空值都被填充成了 0</span></span>
+<span class="line"><span style="color:#E1E4E8">df_filled </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.fillna(</span><span style="color:#FFAB70">value</span><span style="color:#F97583">=</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df_filled)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 使用列 'price' 的均值填充空值</span></span>
+<span class="line"><span style="color:#E1E4E8">df[</span><span style="color:#9ECBFF">'price'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df[</span><span style="color:#9ECBFF">'price'</span><span style="color:#E1E4E8">].fillna(df[</span><span style="color:#9ECBFF">'price'</span><span style="color:#E1E4E8">].mean())</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df)</span></span>
+<span class="line"></span>
+<span class="line"></span>
+<span class="line"><span style="color:#E1E4E8">df.fillna(</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">inplace</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">)  </span><span style="color:#6A737D"># 用 0 填充缺失值　inplace = Ture 表示对原表进行修改</span></span>
+<span class="line"><span style="color:#E1E4E8">df.dropna(</span><span style="color:#FFAB70">inplace</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">)  </span><span style="color:#6A737D"># 删除含缺失值的行</span></span></code></pre>
+<h4 id="2删除含缺失值的行-dfdropnainplacetrue">2.删除含缺失值的行 (df.dropna(inplace=True))</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">df.dropna(</span><span style="color:#FFAB70">inplace</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">)  </span><span style="color:#6A737D"># 删除含缺失值的行</span></span></code></pre>
+<h4 id="3清除-city-字段的字符空格--mapstrstrip-方法去除字符串字段中的前后空格">3.清除 city 字段的字符空格  .map(str.strip) 方法去除字符串字段中的前后空格</h4>
+<blockquote>
+<p><code>map(str.strip)</code>：<code>map()</code> 函数会对 <code>Series</code> 中的每个元素应用 <code>str.strip()</code> 方法，<code>strip()</code> 会去除字符串的前后空格。</p>
+<p><code>.strip()</code>：是 Python 字符串的一个方法，去除字符串两端的空白字符（包括空格、制表符、换行符等）。</p>
+</blockquote>
+<h4 id="4大小写转换-strlower">4.大小写转换 .str.lower()</h4>
+<blockquote>
+<p>使用 <code>.str.lower()</code> 可以将字符串列转换为小写，<code>.str.upper()</code> 可以转换为大写。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 将 city 列转换为小写</span></span>
+<span class="line"><span style="color:#E1E4E8">df[</span><span style="color:#9ECBFF">'city'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df[</span><span style="color:#9ECBFF">'city'</span><span style="color:#E1E4E8">].str.lower()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df)</span></span></code></pre>
+<h4 id="5-更改数据格式-astype">5. 更改数据格式 .astype()</h4>
+<blockquote>
+<p>使用 <code>.astype()</code> 方法将数据列的类型转换为其他格式，比如将价格列从浮动数值 (<code>float</code>) 转换为整数 (<code>int</code>)。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 将 price 列的数据类型转换为整数</span></span>
+<span class="line"><span style="color:#E1E4E8">df[</span><span style="color:#9ECBFF">'price'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df[</span><span style="color:#9ECBFF">'price'</span><span style="color:#E1E4E8">].astype(</span><span style="color:#9ECBFF">'int'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df)</span></span></code></pre>
+<h4 id="6-更改列名称-rename">6. 更改列名称 rename()</h4>
+<p>使用 <code>rename()</code> 方法可以更改列的名称。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 更改列名称</span></span>
+<span class="line"><span style="color:#E1E4E8">df.rename(</span><span style="color:#FFAB70">columns</span><span style="color:#F97583">=</span><span style="color:#E1E4E8">{</span><span style="color:#9ECBFF">'city'</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">'location'</span><span style="color:#E1E4E8">}, </span><span style="color:#FFAB70">inplace</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">) </span><span style="color:#6A737D">#inplace=Ture 表示直接在原始 DataFrame 或 Series 上进行操作，而不返回一个新的对象</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df)</span></span></code></pre>
+<blockquote>
+<p><strong><code>inplace=True</code> 是 <code>pandas</code> 中的一个常见参数，表示直接在原始 <code>DataFrame</code> 或 <code>Series</code> 上进行操作，而不返回一个新的对象。如果你设置 <code>inplace=True</code>，<code>pandas</code> 会修改原始数据，而不创建副本。</strong></p>
+</blockquote>
+<h4 id="7-删除出现的重复值-drop_duplicates">7. 删除出现的重复值 drop_duplicates()</h4>
+<p><code>drop_duplicates()</code> 默认删除重复值并保留第一次出现的记录。如果想删除后出现的重复值，使用 <code>keep='last'</code> 参数。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 删除后出现的重复值（保留最后一次出现）</span></span>
+<span class="line"><span style="color:#E1E4E8">df[</span><span style="color:#9ECBFF">'location'</span><span style="color:#E1E4E8">].drop_duplicates(</span><span style="color:#FFAB70">keep</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'last'</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">inplace</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">) </span><span style="color:#6A737D">#keep='first'表示删除先出现的重复值</span></span>
+<span class="line"><span style="color:#E1E4E8">df.drop_duplicates(</span><span style="color:#FFAB70">inplace</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">)  </span><span style="color:#6A737D"># 删除重复行</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df)</span></span></code></pre>
+<h4 id="9-数据替换-replaceab将a替换成b">9. 数据替换 replace(a,b)将a替换成b</h4>
+<p>使用 <code>replace()</code> 方法可以替换列中的某个值。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 将 'sh' 替换为 'shanghai'</span></span>
+<span class="line"><span style="color:#E1E4E8">df[</span><span style="color:#9ECBFF">'location'</span><span style="color:#E1E4E8">] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df[</span><span style="color:#9ECBFF">'location'</span><span style="color:#E1E4E8">].replace(</span><span style="color:#9ECBFF">'sh'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'shanghai'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(df)</span></span></code></pre>
+<h3 id="六数据聚合与分组">六，数据聚合与分组</h3>
+<h4 id="1分组汇总">1.分组汇总</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">grouped </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.groupby(</span><span style="color:#9ECBFF">'Name'</span><span style="color:#E1E4E8">)[</span><span style="color:#9ECBFF">'Score'</span><span style="color:#E1E4E8">].sum()  </span><span style="color:#6A737D"># 按 Name 分组并求 Score 的和</span></span>
+<span class="line"><span style="color:#6A737D"># 标准格式为　df.groupby('按xxx分组')['需要使用的数据'].方法</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(grouped)</span></span>
+<span class="line"><span style="color:#6A737D"># 与之类似的还可以使用mean(), max()等等</span></span></code></pre>
+<h4 id="2多列分组">2.多列分组</h4>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">grouped </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.groupby([</span><span style="color:#9ECBFF">'Name'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Grade'</span><span style="color:#E1E4E8">])[</span><span style="color:#9ECBFF">'Score'</span><span style="color:#E1E4E8">].mean() </span><span style="color:#6A737D">#按name和grade进行分组，并求score的平均值</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(grouped)</span></span></code></pre>
+<h4 id="3数据透视表">3.数据透视表</h4>
+<blockquote>
+<p><strong>values</strong>：要进行聚合的列（通常是你要汇总计算的数据）。</p>
+<p><strong>index</strong>：用来分组的列，可以看作数据透视表中的“行”。</p>
+<p><strong>columns</strong>：用来分组的列，作为数据透视表的“列”。</p>
+<p><strong>aggfunc</strong>：聚合函数，决定如何汇总数据，默认是 <code>mean</code>，也可以使用其他函数如 <code>sum</code>、<code>count</code> 等。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">DataFrame.pivot_table(</span><span style="color:#FFAB70">values</span><span style="color:#F97583">=</span><span style="color:#79B8FF">None</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">index</span><span style="color:#F97583">=</span><span style="color:#79B8FF">None</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">columns</span><span style="color:#F97583">=</span><span style="color:#79B8FF">None</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">aggfunc</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'mean'</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">...</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> pandas </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> pd</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 创建示例 DataFrame</span></span>
+<span class="line"><span style="color:#E1E4E8">data </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Name'</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">'Alice'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Charlie'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Alice'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Bob'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'Charlie'</span><span style="color:#E1E4E8">],</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Score'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">85</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">90</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">95</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">80</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">85</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">88</span><span style="color:#E1E4E8">],</span></span>
+<span class="line"><span style="color:#9ECBFF">    'Grade'</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">'A'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'A'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'A'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'B'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'B'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'B'</span><span style="color:#E1E4E8">]</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#E1E4E8">df </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame(data)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 创建数据透视表</span></span>
+<span class="line"><span style="color:#E1E4E8">pivot </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> df.pivot_table(</span><span style="color:#FFAB70">values</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'Score'</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">index</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'Name'</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">columns</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'Grade'</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">aggfunc</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'mean'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(pivot)</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">Grade        A     B</span></span>
+<span class="line"><span style="color:#9ECBFF">Name                  </span></span>
+<span class="line"><span style="color:#9ECBFF">Alice      82.5  80.0</span></span>
+<span class="line"><span style="color:#9ECBFF">Bob        87.5  85.0</span></span>
+<span class="line"><span style="color:#9ECBFF">Charlie    95.0  88.0</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h3 id="七数据合并与连接">七，数据合并与连接</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>操作</th><th>方法</th><th>说明</th></tr></thead><tbody><tr><td><strong>拼接</strong></td><td><code>pd.concat()</code></td><td>按行或按列拼接 DataFrame。可以选择重置索引。</td></tr><tr><td><strong>合并</strong></td><td><code>pd.merge()</code></td><td>类似 SQL JOIN，按指定的列合并多个 DataFrame。</td></tr><tr><td><strong>内连接</strong></td><td><code>how='inner'</code></td><td>仅保留两个 DataFrame 中都有的键的行。</td></tr><tr><td><strong>外连接</strong></td><td><code>how='outer'</code></td><td>保留两个 DataFrame 中所有的键，不同的键填 NaN。</td></tr><tr><td><strong>左连接</strong></td><td><code>how='left'</code></td><td>保留左侧 DataFrame 所有的键，右侧匹配的填充 NaN。</td></tr><tr><td><strong>右连接</strong></td><td><code>how='right'</code></td><td>保留右侧 DataFrame 所有的键，左侧匹配的填充 NaN。</td></tr></tbody></table>
+<h4 id="1拼接行或列pdconcat">1.拼接（行或列）pd.concat()</h4>
+<blockquote>
+<p>使用 <code>pd.concat()</code> 来拼接多个 DataFrame。<code>concat()</code> 函数可以根据指定的轴（行或列）将多个 DataFrame 拼接在一起。</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> pandas </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> pd</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 创建两个示例 DataFrame</span></span>
+<span class="line"><span style="color:#E1E4E8">df1 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame({</span><span style="color:#9ECBFF">'A'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">], </span><span style="color:#9ECBFF">'B'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">]})</span></span>
+<span class="line"><span style="color:#E1E4E8">df2 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame({</span><span style="color:#9ECBFF">'A'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">6</span><span style="color:#E1E4E8">], </span><span style="color:#9ECBFF">'B'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">7</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">8</span><span style="color:#E1E4E8">]})</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 按行拼接（纵向拼接）</span></span>
+<span class="line"><span style="color:#E1E4E8">result </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.concat([df1, df2], </span><span style="color:#FFAB70">axis</span><span style="color:#F97583">=</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">) </span><span style="color:#6A737D"># axis=0 按行拼接</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(result)</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">   A  B</span></span>
+<span class="line"><span style="color:#9ECBFF">0  1  3</span></span>
+<span class="line"><span style="color:#9ECBFF">1  2  4</span></span>
+<span class="line"><span style="color:#9ECBFF">0  5  7</span></span>
+<span class="line"><span style="color:#9ECBFF">1  6  8</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">'''</span><span style="color:#E1E4E8"> </span></span>
+<span class="line"><span style="color:#6A737D"># 发现新 DataFrame 中有重复的索引（0 和 1），可以通过 ignore_index=True 来重置索引。</span></span>
+<span class="line"><span style="color:#6A737D"># 按行拼接并重置索引</span></span>
+<span class="line"><span style="color:#E1E4E8">result_reset </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.concat([df1, df2], </span><span style="color:#FFAB70">axis</span><span style="color:#F97583">=</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">ignore_index</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(result_reset)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 按列拼接（横向拼接）</span></span>
+<span class="line"><span style="color:#E1E4E8">result_columns </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.concat([df1, df2], </span><span style="color:#FFAB70">axis</span><span style="color:#F97583">=</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">) </span><span style="color:#6A737D"># axis = 1　按列拼接</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(result_columns)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF"># 按列拼接（横向拼接）</span></span>
+<span class="line"><span style="color:#9ECBFF">result_columns = pd.concat([df1, df2], axis=1)</span></span>
+<span class="line"><span style="color:#9ECBFF">print(result_columns)</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h4 id="2合并-pdmerge">2.合并 pd.merge()</h4>
+<blockquote>
+<p>Pandas 中的 <code>pd.merge()</code> 函数可以用来合并两个 DataFrame</p>
+</blockquote>
+<h5 id="21内连接inner-join">2.1内连接（inner join）</h5>
+<blockquote>
+<p>内连接会返回两个 DataFrame 中都有的键对应的行 <strong>how=‘inner’</strong></p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> pandas </span><span style="color:#F97583">as</span><span style="color:#E1E4E8"> pd</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 创建两个 DataFrame</span></span>
+<span class="line"><span style="color:#E1E4E8">left </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame({</span><span style="color:#9ECBFF">'Key'</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">'A'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'B'</span><span style="color:#E1E4E8">], </span><span style="color:#9ECBFF">'Value'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">]})</span></span>
+<span class="line"><span style="color:#E1E4E8">right </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.DataFrame({</span><span style="color:#9ECBFF">'Key'</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">'A'</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">'C'</span><span style="color:#E1E4E8">], </span><span style="color:#9ECBFF">'Data'</span><span style="color:#E1E4E8">: [</span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">]})</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 按 'Key' 列进行内连接</span></span>
+<span class="line"><span style="color:#E1E4E8">merged </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.merge(left, right, </span><span style="color:#FFAB70">on</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'Key'</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">how</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'inner'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(merged)</span></span>
+<span class="line"><span style="color:#6A737D"># DateFrame 1 和　2　中都含有键`A`</span></span>
+<span class="line"><span style="color:#9ECBFF">'''结果</span></span>
+<span class="line"><span style="color:#9ECBFF">  Key  Value  Data</span></span>
+<span class="line"><span style="color:#9ECBFF">0   A      1     3</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h5 id="22外连接outer-join">2.2外连接（outer join）</h5>
+<blockquote>
+<p>外连接会返回两个 DataFrame 中所有的键，缺失的地方用 NaN 填充</p>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 按 'Key' 列进行外连接</span></span>
+<span class="line"><span style="color:#E1E4E8">merged_outer </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.merge(left, right, </span><span style="color:#FFAB70">on</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'Key'</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">how</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'outer'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(merged_outer)</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">  Key  Value  Data</span></span>
+<span class="line"><span style="color:#9ECBFF">0   A      1   3.0</span></span>
+<span class="line"><span style="color:#9ECBFF">1   B      2   NaN</span></span>
+<span class="line"><span style="color:#9ECBFF">2   C    NaN   4.0</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>
+<h5 id="23左连接left-join和右连接right-join">2.3左连接（left join）和右连接（right join）</h5>
+<blockquote>
+<p><strong>左连接</strong> (<code>how='left'</code>)：<strong>返回左侧 DataFrame 中所有的键以及匹配到的右侧数据。</strong></p>
+<p><strong>右连接</strong> (<code>how='right'</code>)：<strong>返回右侧 DataFrame 中所有的键以及匹配到的左侧数据</strong></p>
+<p><strong><code>on</code></strong>：指定用于合并的列名，如果两个 DataFrame 中都包含同名的列，那么可以直接使用该列名进行连接。</p>
+<p><strong><code>on=['Key1', 'Key2']</code></strong>: 指定多个列名</p>
+<blockquote>
+<p><strong>如果列名不同</strong>：可以分别使用 <code>left_on</code> 和 <code>right_on</code> 来指定左侧和右侧 DataFrame 中的列名</p>
+<p><code>left_on = '  ', right_on = '  '</code></p>
+</blockquote>
+</blockquote>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># 左连接</span></span>
+<span class="line"><span style="color:#E1E4E8">merged_left </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.merge(left, right, </span><span style="color:#FFAB70">on</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'Key'</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">how</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'left'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(merged_left)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D"># 右连接</span></span>
+<span class="line"><span style="color:#E1E4E8">merged_right </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> pd.merge(left, right, </span><span style="color:#FFAB70">on</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'Key'</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">how</span><span style="color:#F97583">=</span><span style="color:#9ECBFF">'right'</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(merged_right)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span>
+<span class="line"><span style="color:#9ECBFF">  Key  Value  Data</span></span>
+<span class="line"><span style="color:#9ECBFF">0   A      1   3.0</span></span>
+<span class="line"><span style="color:#9ECBFF">1   B      2   NaN</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#9ECBFF">  Key  Value  Data</span></span>
+<span class="line"><span style="color:#9ECBFF">0   A      1   3.0</span></span>
+<span class="line"><span style="color:#9ECBFF">1   C    NaN   4.0</span></span>
+<span class="line"><span style="color:#9ECBFF">'''</span></span></code></pre>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2026 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="/rss.xml">RSS</a> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html>  

@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>一次 RMSNorm 性能测试里的两行 clone() · 李垚璐 · Yaolu Li</title><meta name="description" content="复制两份输入花了 9.86 微秒，比内核计算的时间还长。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/rmsnorm-profile/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="一次 RMSNorm 性能测试里的两行 clone() · 李垚璐 · Yaolu Li"><meta property="og:description" content="复制两份输入花了 9.86 微秒，比内核计算的时间还长。"><meta property="og:url" content="https://maobaipro.github.io/blog/rmsnorm-profile/"><link rel="stylesheet" href="/_astro/_page_.FK7p_f-M.css" />
+<link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
+<link rel="stylesheet" href="/_astro/_slug_.yuhQXBlN.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 博客</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>一次 RMSNorm 性能测试里的两行 clone()</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2026-12-14T00:00:00.000Z" data-astro-cid-gjtny2mx>2026/12/14</time>    <ul class="post-tags" role="list" aria-label="文章标签" data-astro-cid-gjtny2mx> <li data-astro-cid-gjtny2mx><a href="/blog/tag/Ascend%20C/" data-astro-cid-gjtny2mx>Ascend C</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/%E6%80%A7%E8%83%BD%E5%88%86%E6%9E%90/" data-astro-cid-gjtny2mx>性能分析</a></li> </ul> </div> </header>  <div class="post-body prose max-w-none" data-astro-cid-gjtny2mx>  <p>我们在昇腾 NPU 上测 <a href="/projects/#fused-rmsnorm">Fused Add + RMSNorm</a> 时，用了一组 <code>256 × 1024</code> 的 FP16 输入。测试脚本报出来的耗时是每步 16.888 微秒。可要是打开性能记录，找到融合算子那一行，用总耗时除以调用次数，算出来只有 7.028 微秒。</p>
+<p>相差 9.86 微秒，已经够这个内核再跑一遍了。</p>
+<p>顺着调用次数往下看，预热结束后，脚本一共跑了五步。记录里有五次融合计算，还有十次张量复制。每算一次就要复制两次，正好和测试函数开头的两行代码对上。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">x1 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> x.clone()</span></span>
+<span class="line"><span style="color:#E1E4E8">r1 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> residual.clone()</span></span></code></pre>
+<p>为什么每次都要复制？这版算子会直接改传进来的两个张量。残差相加的结果写回 <code>r1</code>，归一化并乘上权重的结果写回 <code>x1</code>。要是把原来的 <code>x</code> 和 <code>residual</code> 直接传进去，第一步跑完，下一步用的就已经是改过的数据了。</p>
+<p>十次复制总共花了 49.301 微秒。平摊到五步里，每步 9.860 微秒，占总耗时的 <strong>58.4%</strong>。再加上内核的 7.028 微秒，恰好就是汇总表里的 16.888 微秒。</p>
+<p>用来对照的 PyTorch 版本也先复制两份输入，再在同一台 NPU 上分步计算，平均每步 87.801 微秒。两边都算上复制时间，87.801 除以 16.888，这组的加速比约为 5.2。</p>
+<figure class="article-figure timing-figure">
+  <div class="timing-group">
+    <strong>FP16 · 256 × 1024</strong>
+    <div class="timing-row">
+      <span>PyTorch</span>
+      <span class="timing-track" aria-hidden="true"><i class="timing-ref" style="width: 100%"></i></span>
+      <span>87.801 μs</span>
+    </div>
+    <div class="timing-row">
+      <span>融合算子</span>
+      <span class="timing-track" aria-hidden="true"><i class="timing-opt" style="width: 19.235%"></i></span>
+      <span>16.888 μs</span>
+    </div>
+  </div>
+  <div class="timing-group">
+    <strong>FP16 · 16 × 8192</strong>
+    <div class="timing-row">
+      <span>PyTorch</span>
+      <span class="timing-track" aria-hidden="true"><i class="timing-ref" style="width: 49.181%"></i></span>
+      <span>43.181 μs</span>
+    </div>
+    <div class="timing-row">
+      <span>通用实现</span>
+      <span class="timing-track" aria-hidden="true"><i class="timing-opt" style="width: 65.827%"></i></span>
+      <span>57.797 μs</span>
+    </div>
+  </div>
+  <figcaption>图中是每步 NPU 算子的总耗时。第一组计入了输入复制，第二组的异步复制另有记录。</figcaption>
+</figure>
+<p>把输入换成图里的第二组 <code>16 × 8192</code>，元素总数少了一半，我们这版代码反倒用了 57.797 微秒，比 PyTorch 的 43.181 微秒慢了约 15 微秒。</p>
+<p>这次在性能记录里找不到前面那行融合算子了。原因在调用之前的判断里。专用内核只支持 1024、1536、2048 和 4096 这四种行宽，碰上 8192，程序就改用通用实现。这是八组测试里唯一比 PyTorch 慢的一组。另有一组 <code>512 × 1024</code> 虽然快了，输出的最大相对误差却到了 1.03%，超过了测试允许的 0.98%。</p>
+<p>再找那十次复制，算子表里也没了。两次测试用的是同一个脚本，开头的两行 <code>clone()</code> 明明还在，复制的时间去了哪里？</p>
+<p>第一组的复制在 <code>op_statistic.csv</code> 里记作 <code>TensorMove</code>。第二组用的是异步复制，要到 <code>trace_view.json</code> 的时间线上找 <code>MEMCPY_ASYNC</code>。脚本求和时只读了前一份文件，所以第一组的 16.888 微秒里算上了复制，第二组的 57.797 微秒里却没算。这也是为什么单看这张表，算不出从传入数据到拿到结果一共等了多久。</p>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2026 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="/rss.xml">RSS</a> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html> 
