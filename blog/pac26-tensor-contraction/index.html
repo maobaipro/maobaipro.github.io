@@ -1,0 +1,177 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>PAC 2026 FP64 张量缩并优化 · 李垚璐 · Yaolu Li</title><meta name="description" content="让 8 个 MPI 进程直接读同一份张量 B，第一组用例的吞吐量提高了 26%，第二组却下降了 25%。为什么在鲲鹏上多拷贝一次，反而算得更快？"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/pac26-tensor-contraction/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="PAC 2026 FP64 张量缩并优化 · 李垚璐 · Yaolu Li"><meta property="og:description" content="让 8 个 MPI 进程直接读同一份张量 B，第一组用例的吞吐量提高了 26%，第二组却下降了 25%。为什么在鲲鹏上多拷贝一次，反而算得更快？"><meta property="og:url" content="https://maobaipro.github.io/blog/pac26-tensor-contraction/"><link rel="stylesheet" href="/_astro/_page_.WzkZvQ7N.css" />
+<link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
+<link rel="stylesheet" href="/_astro/_slug_.N7bpcPTa.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 博客</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>PAC 2026 FP64 张量缩并优化</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2026-08-24T00:00:00.000Z" data-astro-cid-gjtny2mx>2026/08/24</time>    <ul class="post-tags" role="list" aria-label="文章标签" data-astro-cid-gjtny2mx> <li data-astro-cid-gjtny2mx><a href="/blog/tag/%E9%AB%98%E6%80%A7%E8%83%BD%E8%AE%A1%E7%AE%97/" data-astro-cid-gjtny2mx>高性能计算</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/MPI/" data-astro-cid-gjtny2mx>MPI</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/%E7%AE%97%E5%AD%90%E5%BC%80%E5%8F%91/" data-astro-cid-gjtny2mx>算子开发</a></li> </ul> </div> </header>  <div class="post-body prose max-w-none" data-astro-cid-gjtny2mx>  <p>做 PAC 2026 初赛的张量缩并时，我们试过一个很自然的改法。8 个 MPI 进程都跑在同一颗 CPU 上，计算时又要读同一个张量 B。在内存里只放一份 B，让大家直接读，能省下多少时间？</p>
+<p>第一组用例从 1776 跑到了 2240 GFLOPS。第二组却从 1029 掉到了 <strong>776 GFLOPS</strong>。</p>
+<p>最后提交的程序依然用了共享内存，不过共享区只有 64 MiB。每个进程先把自己要算的那一片 B 拷到本地高带宽内存（HBM），再调用矩阵乘法。要讲清楚这次拷贝为什么值得保留，得先看每个进程手里有哪些数据。</p>
+<h2 id="1-赛题与数据划分">1. 赛题与数据划分</h2>
+<p>比赛平台是单颗 304 核鲲鹏 CPU，使用 8 个 MPI 进程。两组用例都用双精度浮点数，沿 p、r 两维求和，按每秒完成的浮点运算次数排名。</p>
+<p><strong>按赛题最终规定，进程之间只能沿 q 维划分数据，不能切分 s 维。</strong> 计时开始前，各进程已经生成了各自的 A，只有 0 号进程持有完整的 B。比赛只允许修改计时区间内的代码，分发 B 的时间也计入成绩。</p>
+<div class="timing-table" role="region" aria-label="两组用例的维度大小与进程划分" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>维度</th><th align="right">用例一</th><th align="right">用例二</th></tr></thead><tbody><tr><td>缩并维 p × r</td><td align="right">4 × 5000</td><td align="right">4 × 5000</td></tr><tr><td>全局 q</td><td align="right">10000</td><td align="right">5000</td></tr><tr><td>每个进程的 q</td><td align="right">1250</td><td align="right">625</td></tr><tr><td>每个进程的 s</td><td align="right">10000</td><td align="right">4000</td></tr><tr><td>每个进程的 t</td><td align="right">—</td><td align="right">4</td></tr></tbody></table>
+</div>
+<p>以用例一为例，0 号进程负责 C 的第 0 到 1249 行，1 号进程接着算第 1250 到 2499 行。每行都有 10000 个输出，算完一行就要用到 B 中全部 10000 个 s 位置。各进程可以独立算出自己负责的行，最后无需跨进程求和，但每个进程都得读遍 B。</p>
+<h2 id="2-两种缩并如何改写成矩阵乘法">2. 两种缩并如何改写成矩阵乘法</h2>
+<h3 id="21-用例一沿-p-累加四个矩阵乘积">2.1 用例一，沿 p 累加四个矩阵乘积</h3>
+<p>用例一的下标关系为 <code>pqr, psr → qs</code>。固定 q 和 s，取 A 和 B 中对应的两行，沿 r 做点积，再把四个 p 对应的结果加起来。</p>
+<math display="block" aria-label="C 的 q s 元素等于 A 的 p q r 元素与 B 的 p s r 元素的乘积对 p 和 r 求和">
+  <msub><mi>C</mi><mrow><mi>q</mi><mi>s</mi></mrow></msub><mo>=</mo>
+  <munder><mo>∑</mo><mi>p</mi></munder><munder><mo>∑</mo><mi>r</mi></munder>
+  <msub><mi>A</mi><mrow><mi>p</mi><mi>q</mi><mi>r</mi></mrow></msub>
+  <msub><mi>B</mi><mrow><mi>p</mi><mi>s</mi><mi>r</mi></mrow></msub>
+</math>
+<p>固定 p 后，一个进程手里的 A 是 1250 × 5000，B 是 10000 × 5000。两者最后一维都是 r，内存中每行连续。我们直接给鲲鹏数学库 KML 的 <code>cblas_dgemm</code> 传入 <code>CblasNoTrans</code> 和 <code>CblasTrans</code>，计算 A × Bᵀ，省去了手工转置 B 的步骤。</p>
+<p>四个乘积要累加到同一块 1250 × 10000 的 C 中。第一次调用把系数 β 设为 0，直接写入结果，之后设为 1，保留并累加已有结果。v12 还把 p = 0 时的 5000 项拆成 512 和 4488 两段，因此每个进程实际调用了 5 次 DGEMM。</p>
+<h3 id="22-用例二把两层求和合并成一个维度">2.2 用例二，把两层求和合并成一个维度</h3>
+<p>用例二的下标关系为 <code>pqr, tprs → qts</code>。多出来的 t 保留在输出里，每个 t 都要单独算出一个结果矩阵。</p>
+<math display="block" aria-label="C 的 q t s 元素等于 A 的 p q r 元素与 B 的 t p r s 元素的乘积对 p 和 r 求和">
+  <msub><mi>C</mi><mrow><mi>q</mi><mi>t</mi><mi>s</mi></mrow></msub><mo>=</mo>
+  <munder><mo>∑</mo><mi>p</mi></munder><munder><mo>∑</mo><mi>r</mi></munder>
+  <msub><mi>A</mi><mrow><mi>p</mi><mi>q</mi><mi>r</mi></mrow></msub>
+  <msub><mi>B</mi><mrow><mi>t</mi><mi>p</mi><mi>r</mi><mi>s</mi></mrow></msub>
+</math>
+<p>沿用第一组的做法，4 个 t 各自累加 4 个 p，每个进程要做 16 次矩阵乘法。再看一眼 B 的存储顺序，固定 t 之后，紧挨着的两维恰好是要求和的 p 和 r。令 <code>k = p × 5000 + r</code>，就可以把这一片 B 直接看成 20000 × 4000 的矩阵。</p>
+<p>A 的 p 和 r 中间隔了一个 q。我们把同一行 q 对应的四段数据首尾接起来，每段 5000 个数，拼成一行 20000 个数。下面是单个进程里的计算过程，省略了分发 B 的代码。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#6A737D"># A_local 的形状为 (4, 625, 5000)</span></span>
+<span class="line"><span style="color:#E1E4E8">rows </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> A_local.transpose(</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">A_pack </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> rows.reshape(</span><span style="color:#79B8FF">625</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">20000</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> t </span><span style="color:#F97583">in</span><span style="color:#79B8FF"> range</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">4</span><span style="color:#E1E4E8">):</span></span>
+<span class="line"><span style="color:#E1E4E8">    Bt </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> B[t].reshape(</span><span style="color:#79B8FF">20000</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">4000</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">    tmp </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> A_pack </span><span style="color:#F97583">@</span><span style="color:#E1E4E8"> Bt</span></span>
+<span class="line"><span style="color:#E1E4E8">    C_local[:, t, :] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> tmp</span></span></code></pre>
+<p>这样只要做 4 次矩阵乘法，重排后的 A 可以复用 4 次。写回 C 时还有一个细节。固定 t 后，相邻两行在输出里的起点相隔 16000 个数，每行只写 4000 个。代码先让 DGEMM 把结果连续写进临时矩阵，再逐行拷到 <code>C_local[q, t, :]</code>。</p>
+<h2 id="3-b-放在哪里">3. B 放在哪里</h2>
+<h3 id="31-从非阻塞广播到直接共享">3.1 从非阻塞广播到直接共享</h3>
+<p>最早接入 KML 时，两组用例分别跑到 917 和 529 GFLOPS。我们把用例一的 B 按 p 分成四片，用例二按 t 分成四片。等第一片到齐，先用 <code>MPI_Ibcast</code> 发起下一片的广播，再计算当前片。两组性能分别提高到 1776 和 1029 GFLOPS。</p>
+<p>接下来就是开头那次实验。让所有进程直接读同一份 B，确实省掉了分发副本的步骤，但 8 个进程绑在不同的 NUMA 节点上。对离 B 较远的进程，矩阵乘法每次重新读取这块数据，都有可能跨节点访存。</p>
+<p>第二组尤其值得看。第一组每片 B 有 5000 万个双精度数，占 400 MB。第二组每片有 8000 万个，占 640 MB，进程负责的输出行数却从 1250 减到 625。换句话说，<strong>要读的 B 大了 60%，能复用这些数据的行数还少了一半</strong>。这也是我们在第二组掉速后，决定试一试本地副本的原因。</p>
+<h3 id="32-为每个进程选择本地-hbm">3.2 为每个进程选择本地 HBM</h3>
+<p>我们先固定每个进程使用的 CPU 核心，再用 <code>MPI_Allgather</code> 收集各进程所在的 NUMA 节点。0 号进程筛出空闲容量足够的 HBM 节点，按 NUMA 距离为各进程优先分配最近且尚未占用的节点，最后广播分配结果。</p>
+<figure class="article-figure">
+  <a href="/blog-figures/pac26-tensor/numa-hbm.png" aria-label="查看 HBM 节点分配流程原图">
+    <img src="/blog-figures/pac26-tensor/numa-hbm.png" width="2022" height="894" loading="lazy" decoding="async" alt="8 个进程上报所在的 CPU 节点，0 号进程根据剩余容量和距离分配 HBM 节点，各进程据此分配并预触碰内存。">
+  </a>
+  <figcaption>图 1　进程绑核后，根据 CPU 与 HBM 的距离选择工作缓冲区的位置。</figcaption>
+</figure>
+<p>这样，B 从别处搬进来一次，后面矩阵乘法反复取数时就可以读本地 HBM。我们先试了 <code>MPI_Scatter</code> 和 <code>MPI_Allgather</code> 的组合，把分发任务分给 8 个进程。配合第二组的维度合并，两组分别到了约 3000 和 1800 GFLOPS。</p>
+<h3 id="33-用-64-mib-共享区分段传输">3.3 用 64 MiB 共享区分段传输</h3>
+<p>既然 8 个进程在同一台机器上，我们又回到了共享内存。这次只申请一块 64 MiB 的 POSIX 共享区，循环使用。以第二组的一片 B 为例，640 MB 要分 10 段才能传完。</p>
+<ol>
+<li>0 号进程把当前段写入共享区，所有进程在第一次 <code>MPI_Barrier</code> 等待写完。</li>
+<li>其余 7 个进程用 OpenMP 并行拷贝，将这一段写入各自的 HBM。0 号进程直接从原始 B 拷贝到自己的 HBM。</li>
+<li>第二次 <code>MPI_Barrier</code> 确认大家都读完了，0 号进程才用下一段覆盖共享区。</li>
+</ol>
+<figure class="article-figure">
+  <a href="/blog-figures/pac26-tensor/shared-segment.png" aria-label="查看共享内存分段传输原图">
+    <img src="/blog-figures/pac26-tensor/shared-segment.png" width="1654" height="601" loading="lazy" decoding="async" alt="0 号进程每轮发布最多 64 MiB 数据。各进程将数据拷到本地 HBM，两次同步分别保证写完再读和读完再覆盖。">
+  </a>
+  <figcaption>图 2　64 MiB 是每轮传输的上限。等一整片 B 到齐后，才开始这一片的矩阵乘法。</figcaption>
+</figure>
+<p>看 TAU 的统计时，我们发现每个进程调用了约 132 次 <code>MPI_Barrier</code>。这个数可以从数据大小推出来。第一组每片分 6 段，第二组每片分 10 段，两组各有 4 片，光是传输循环就要同步 <strong>(6 + 10) × 4 × 2 = 128 次</strong>。</p>
+<p>这里容易误读性能报告。TAU 的 MPI 统计里，最显眼的是进程在屏障处的等待时间。真正搬运 B 的工作由共享内存读写和 <code>memcpy</code> 完成。只看 MPI 函数的耗时，没法知道拷贝本身花了多久。</p>
+<h2 id="4-进程内的-36-个线程怎么分工">4. 进程内的 36 个线程怎么分工</h2>
+<p>每个进程用 36 个线程，8 个进程共用 288 个核。两组用例的本地输出矩阵都很宽，第一组有 1250 行、10000 列，第二组每个 t 有 625 行、4000 列。固定线程总数后，我们试了几种行、列方向的线程组合，提交版本沿行方向安排 4 组，沿列方向安排 9 组。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">export</span><span style="color:#E1E4E8"> OMP_NUM_THREADS</span><span style="color:#F97583">=</span><span style="color:#79B8FF">36</span></span>
+<span class="line"><span style="color:#F97583">export</span><span style="color:#E1E4E8"> BLAS_NUM_THREADS</span><span style="color:#F97583">=</span><span style="color:#79B8FF">36</span></span>
+<span class="line"><span style="color:#F97583">export</span><span style="color:#E1E4E8"> BLAS_IC_NT</span><span style="color:#F97583">=</span><span style="color:#79B8FF">4</span></span>
+<span class="line"><span style="color:#F97583">export</span><span style="color:#E1E4E8"> BLAS_JC_NT</span><span style="color:#F97583">=</span><span style="color:#79B8FF">9</span></span></code></pre>
+<p>以用例二为例，一个进程仍然负责完整的 625 × 4000 结果矩阵。KML 把这块矩阵的计算分给 36 个线程。线程在进程内部共享本地数据，MPI 进程之间的 q 行归属始终不变。</p>
+<h2 id="5-测试结果">5. 测试结果</h2>
+<p>下表按铸剑队提交报告中的优化顺序整理，单位为 GFLOPS。每行记录该阶段的整体性能，数值取整。前面提到的直接共享 B 是中途试过又放弃的方案，单独列在正文里。</p>
+<div class="timing-table" role="region" aria-label="不同优化阶段的两组用例性能，单位为 GFLOPS" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>优化阶段</th><th align="right">用例一</th><th align="right">用例二</th></tr></thead><tbody><tr><td>按张量下标直接循环</td><td align="right">70</td><td align="right">13</td></tr><tr><td>手写分块矩阵乘法</td><td align="right">531</td><td align="right">284</td></tr><tr><td>接入 KML / KBLAS</td><td align="right">917</td><td align="right">529</td></tr><tr><td>非阻塞广播与计算重叠</td><td align="right">1776</td><td align="right">1029</td></tr><tr><td>绑定本地 HBM</td><td align="right">2262</td><td align="right">1595</td></tr><tr><td>Scatter + Allgather，合并用例二的缩并维</td><td align="right">3000</td><td align="right">1800</td></tr><tr><td>64 MiB 共享区分段传输</td><td align="right">4870</td><td align="right">3194</td></tr><tr><td>KML 采用 4 × 9 线程网格</td><td align="right"><strong>5744</strong></td><td align="right"><strong>3911</strong></td></tr></tbody></table>
+</div>
+<p>每个输出元素都要做 4 × 5000 次乘加，按一次乘法和一次加法计 2 次浮点运算。用例一有 1 亿个输出元素，总计 4000 GFLOP，耗时 <strong>0.696349 秒</strong>，性能为 <strong>5744.25 GFLOPS</strong>。用例二有 8000 万个输出元素，总计 3200 GFLOP，耗时 <strong>0.818141 秒</strong>，性能为 <strong>3911.30 GFLOPS</strong>。</p>
+<figure class="article-figure">
+  <a href="/blog-figures/pac26-tensor/results.png" aria-label="查看两组用例的提交测试记录原图">
+    <img src="/blog-figures/pac26-tensor/results.png" width="1012" height="768" loading="lazy" decoding="async" alt="两组用例的运行时间分别为 0.696349 秒和 0.818141 秒，8 个进程均输出 PASS。">
+  </a>
+  <figcaption>图 3　8 月 10 日提交稿中的终端记录。各进程的校验信息交错输出。</figcaption>
+</figure>
+<p>题面要求逐元素相对误差小于 10⁻¹⁰。两组用例的 8 个进程均输出了 <code>PASS</code>。留存的 v12 源码中，<code>check_relative_error</code> 实际比较的是 <code>fabs(result[i] - reference[i])</code>，即绝对误差，因此仅凭这份记录无法给出最大相对误差。</p>
+<p>回头看两组结果，用例二少做了 20% 的浮点运算，反而多花了约 122 毫秒。每个进程要读的 B 从 1.60 GB 增加到 2.56 GB，计时区间里还多了 A 的重排和 C 的逐行写回。最初想省掉的那次拷贝，恰好让后续反复读取 B 的工作留在了本地 HBM。对这道题，B 搬到哪里，和一次搬多少同样重要。</p>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2027 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html> 
