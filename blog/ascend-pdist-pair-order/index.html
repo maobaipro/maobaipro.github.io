@@ -1,29 +1,253 @@
-<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>Pdist 输出缓冲区里多出来的 32 个位置 · 李垚璐 · Yaolu Li</title><meta name="description" content="300 行输入能算出 44,850 个距离，设备记录里为什么写着 44,882？"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/ascend-pdist-pair-order/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="Pdist 输出缓冲区里多出来的 32 个位置 · 李垚璐 · Yaolu Li"><meta property="og:description" content="300 行输入能算出 44,850 个距离，设备记录里为什么写着 44,882？"><meta property="og:url" content="https://maobaipro.github.io/blog/ascend-pdist-pair-order/"><link rel="stylesheet" href="/_astro/_page_.WzkZvQ7N.css" />
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>基于 Ascend C 的 Pdist 算子设计与优化 · 李垚璐 · Yaolu Li</title><meta name="description" content="介绍 Ascend C 内核、上三角索引映射和多核任务划分，附昇腾 910B 与 CPU 的六组实测结果。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/ascend-pdist-pair-order/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="基于 Ascend C 的 Pdist 算子设计与优化 · 李垚璐 · Yaolu Li"><meta property="og:description" content="介绍 Ascend C 内核、上三角索引映射和多核任务划分，附昇腾 910B 与 CPU 的六组实测结果。"><meta property="og:url" content="https://maobaipro.github.io/blog/ascend-pdist-pair-order/"><link rel="stylesheet" href="/_astro/_page_.WzkZvQ7N.css" />
 <link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
-<link rel="stylesheet" href="/_astro/_slug_.N7bpcPTa.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 博客</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>Pdist 输出缓冲区里多出来的 32 个位置</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2026-11-28T00:00:00.000Z" data-astro-cid-gjtny2mx>2026/11/28</time>    <ul class="post-tags" role="list" aria-label="文章标签" data-astro-cid-gjtny2mx> <li data-astro-cid-gjtny2mx><a href="/blog/tag/Ascend%20C/" data-astro-cid-gjtny2mx>Ascend C</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/PyTorch/" data-astro-cid-gjtny2mx>PyTorch</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/%E7%AE%97%E5%AD%90%E5%BC%80%E5%8F%91/" data-astro-cid-gjtny2mx>算子开发</a></li> </ul> </div> </header>  <div class="post-body prose max-w-none" data-astro-cid-gjtny2mx>  <p>在<a href="/projects/#ascend-pdist">昇腾 Pdist</a> 的一份性能记录里，输入矩阵有 300 行、400 列，输出长度是 44,882。</p>
-<p>这个数看着有点奇怪。Pdist 把矩阵的每一行当成一个点，每两个点之间算一次距离。300 个点，应该有 300 × 299 ÷ 2 = 44,850 个结果。怎么多出了 32 个？</p>
-<p>要查这个差值，得先分清 Python 返回了多少个数，设备上又给这些数留了多大的地方。先用 PyTorch 自带的 <code>pdist</code> 算个小例子。我特意选了四个点，让六个距离各不相同，这样也方便检查顺序。</p>
-<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">import</span><span style="color:#E1E4E8"> torch</span></span>
-<span class="line"></span>
-<span class="line"><span style="color:#E1E4E8">x </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> torch.tensor((</span></span>
-<span class="line"><span style="color:#E1E4E8">    (</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">., </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">.), (</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">., </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">.),</span></span>
-<span class="line"><span style="color:#E1E4E8">    (</span><span style="color:#79B8FF">2</span><span style="color:#E1E4E8">., </span><span style="color:#79B8FF">3</span><span style="color:#E1E4E8">.), (</span><span style="color:#79B8FF">8</span><span style="color:#E1E4E8">., </span><span style="color:#79B8FF">5</span><span style="color:#E1E4E8">.),</span></span>
-<span class="line"><span style="color:#E1E4E8">))</span></span>
-<span class="line"><span style="color:#79B8FF">print</span><span style="color:#E1E4E8">(torch.pdist(x, </span><span style="color:#FFAB70">p</span><span style="color:#F97583">=</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">))</span></span></code></pre>
-<p>输出依次是 1、5、13、4、12、8。<code>p=1</code> 算的是曼哈顿距离。拿 (1, 0) 和 (8, 5) 这两个点来说，横坐标相差 7，纵坐标相差 5，加起来是 12。</p>
-<p>为什么 12 排在第五个？把四个点从 0 到 3 编号，画一张距离表。对角线上是点到自身的距离，都是 0。对角线两侧又完全对称，所以只读右上半边就够了。第 0 行有三个数，第 1 行有两个数。12 在第 1 行的末尾，正好排第五。</p>
+<link rel="stylesheet" href="/_astro/_slug_.N7bpcPTa.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 博客</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>基于 Ascend C 的 Pdist 算子设计与优化</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2026-11-28T00:00:00.000Z" data-astro-cid-gjtny2mx>2026/11/28</time>  <span data-astro-cid-gjtny2mx>更新于 2027/01/01</span>  <ul class="post-tags" role="list" aria-label="文章标签" data-astro-cid-gjtny2mx> <li data-astro-cid-gjtny2mx><a href="/blog/tag/Ascend%20C/" data-astro-cid-gjtny2mx>Ascend C</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/PyTorch/" data-astro-cid-gjtny2mx>PyTorch</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/%E7%AE%97%E5%AD%90%E5%BC%80%E5%8F%91/" data-astro-cid-gjtny2mx>算子开发</a></li> </ul> </div> </header>  <div class="post-body prose max-w-none" data-astro-cid-gjtny2mx>  <p>本文根据西北工业大学铸剑队《第十届华为 ICT 挑战赛初赛报告》第 3.2 节整理，结合比赛时的源码和性能记录补充了分核分析。</p>
+<p><strong>摘要</strong>　我们用 Ascend C 在昇腾 910B 上实现了 Pdist 算子，通过 ACLNN 和 C++ 扩展接入 PyTorch。六组用例均通过精度校验。计算 300 × 400 的 FP16 矩阵各行之间的欧氏距离时，NPU 耗时 2.45 ms，CPU 耗时 8.64 ms，加速比为 <strong>3.53 倍</strong>。其余五组中，CPU 用时更短。</p>
+<h2 id="1-算子背景与数学原理">1. 算子背景与数学原理</h2>
+<p>Pdist（Pairwise Distance）计算输入矩阵中任意两行之间的距离。设输入矩阵有 N 行、M 列，记第 i 行与第 j 行在第 k 列的绝对差为 Δₖ。当 p 为有限正数时，两行之间的距离为</p>
+<math display="block" style="font-size:1.15em" aria-label="第 i 行与第 j 行的距离等于各列差值绝对值的 p 次幂之和再开 p 次方">
+  <mrow><msub><mi>d</mi><mi>p</mi></msub><mo stretchy="false">(</mo><mi>i</mi><mo>,</mo><mi>j</mi><mo stretchy="false">)</mo></mrow><mo>=</mo>
+  <msup><mrow><mo>(</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>M</mi></munderover><msubsup><mi>Δ</mi><mi>k</mi><mi>p</mi></msubsup><mo>)</mo></mrow><mfrac><mn>1</mn><mi>p</mi></mfrac></msup>
+</math>
+<p>当 p 为 1 时，直接累加各列的绝对差，得到曼哈顿距离。p 为 2 时，对差值平方求和再开方，得到欧氏距离。p 为正无穷时，取最大的绝对差，即切比雪夫距离。</p>
+<p>同一行到自身的距离为 0，交换两行的顺序也不改变结果。因此只计算满足 <code>i &#x3C; j</code> 的行对，按行依次写出距离矩阵的严格上三角部分。输出长度为 <strong>N(N − 1) / 2</strong>。</p>
+<p>取四个二维点 (0, 0)、(1, 0)、(2, 3) 和 (8, 5)，令 p = 1。第 0 行与后面三行配对，第 1 行与后面两行配对，第 2 行只需计算一个距离。</p>
 <figure class="article-figure">
-  <a href="/blog-figures/pdist-pairs.png" aria-label="查看 Pdist 距离矩阵示意图原图">
-    <img src="/blog-figures/pdist-pairs.png" width="1080" height="1060" loading="lazy" decoding="async" alt="四点距离矩阵的上三角按行展开为 1、5、13、4、12、8。一条连线把第 1 行第 3 列的 12 指向输出下标 4。">
+  <a href="/blog-figures/pdist-pairs.png" aria-label="查看上三角距离与输出向量的对应关系">
+    <img src="/blog-figures/pdist-pairs.png" width="1080" height="1060" loading="lazy" decoding="async" alt="四点的曼哈顿距离按行展开为 1、5、13、4、12、8。行对 (1, 3) 的距离为 12，输出下标为 4。">
   </a>
-  <figcaption>行、列和输出下标都从 0 开始。距离 12 对应的下标是 4。</figcaption>
+  <figcaption>图 1　距离矩阵与一维输出的对应关系，行号和下标均从 0 开始。</figcaption>
 </figure>
-<p>按这个顺序数，300 行确实只有 299 + 298 + … + 1 个距离。多出来的 32 个位置，在我们写的 PyTorch 扩展里就能找到。调用昇腾算子之前，扩展先分配了一个输出张量。</p>
-<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">int64_t</span><span style="color:#E1E4E8"> out_len </span><span style="color:#F97583">=</span></span>
-<span class="line"><span style="color:#E1E4E8">    n </span><span style="color:#F97583">*</span><span style="color:#E1E4E8"> (n </span><span style="color:#F97583">-</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">) </span><span style="color:#F97583">/</span><span style="color:#79B8FF"> 2</span><span style="color:#E1E4E8">;</span></span>
+<h2 id="2-总体架构设计">2. 总体架构设计</h2>
+<h3 id="21-pytorch-扩展与-aclnn-接口">2.1 PyTorch 扩展与 ACLNN 接口</h3>
+<p>Python 侧调用 <code>pdist_custom.pdist_custom(x, p)</code>。扩展层读取输入形状和数据类型，准备连续的输入张量和输出缓冲区，再通过 <code>aclnnPdistGetWorkspaceSize</code> 查询工作空间大小，最后在当前 NPU 流上调用 <code>aclnnPdist</code>。</p>
+<p>这条调用路径主要涉及三个源文件。</p>
+<ul>
+<li><code>framework/pytorch/pdist_plugin.cpp</code> 负责输入补齐、输出缓冲区分配和 ACLNN 调用。</li>
+<li><code>op_host/pdist.cpp</code> 确定启动核数，计算每个核负责的行数并下发参数。</li>
+<li><code>op_kernel/pdist.cpp</code> 枚举行对，执行向量计算和归约，写回距离。</li>
+</ul>
+<h3 id="22-host-侧任务划分">2.2 Host 侧任务划分</h3>
+<p>Host 侧的 <code>TilingFunc</code> 读取行数、列数、数据类型和 p 值，确定启动核数。设启动核数为 B，将 N 行分给 B 个核，每个核先分到 <code>N / B</code> 行，前 <code>N % B</code> 个核各多分一行。每个核处理一段连续的行号。</p>
+<p>以 N = 2,024、B = 20 为例，前 4 个核各处理 102 行，其余 16 个核各处理 101 行。内核根据核编号和这两个分配参数计算起止行号，Host 无需逐一列出两百多万个行对。</p>
+<h3 id="23-device-侧执行流程">2.3 Device 侧执行流程</h3>
+<p>各核只遍历分配给自己的起始行 i。对于每一个 i，内层循环从下一行开始，一直扫描到矩阵末尾。下面是 <code>Process</code> 的主循环。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">for</span><span style="color:#E1E4E8"> (</span><span style="color:#F97583">uint32_t</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> rowStart; i </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> rowEnd; </span><span style="color:#F97583">++</span><span style="color:#E1E4E8">i) {</span></span>
+<span class="line"><span style="color:#F97583">    for</span><span style="color:#E1E4E8"> (</span><span style="color:#F97583">uint32_t</span><span style="color:#E1E4E8"> j </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">+</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">; j </span><span style="color:#F97583">&#x3C;</span><span style="color:#E1E4E8"> n; </span><span style="color:#F97583">++</span><span style="color:#E1E4E8">j) {</span></span>
+<span class="line"><span style="color:#B392F0">        CopyIn</span><span style="color:#E1E4E8">(i, j);</span></span>
+<span class="line"><span style="color:#B392F0">        Compute</span><span style="color:#E1E4E8">();</span></span>
+<span class="line"><span style="color:#B392F0">        CopyOut</span><span style="color:#E1E4E8">(i, j);</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p><code>CopyIn</code> 把两行数据搬到片上缓冲区（UB），<code>Compute</code> 把两行之间的差值归约为一个距离，<code>CopyOut</code> 根据行号确定写入位置。各核之间不需要协调谁先写完。</p>
+<h2 id="3-核心技术实现">3. 核心技术实现</h2>
+<h3 id="31-混合精度计算">3.1 混合精度计算</h3>
+<p>以欧氏距离为例，假设两行有 2,048 列，每列相差 8。平方和为 131,072，超过 FP16 能表示的最大有限值 65,504，但开方后的距离只有约 362。直接用 FP16 累加，中间结果就可能溢出。</p>
+<p>对 FP16 输入，内核在 <code>Compute</code> 中先将两个向量转为 FP32，再执行减法、平方、归约和开方。最后把距离舍入到 FP16 写回。FP32 输入则直接进入计算函数，省去两端的类型转换。</p>
+<h3 id="32-不同-p-值的向量化实现">3.2 不同 p 值的向量化实现</h3>
+<p><code>CoreCompute</code> 先用 <code>Sub</code> 和 <code>Abs</code> 计算逐元素绝对差，再根据 p 值选择指令。三个常用分支各有一条较短的计算路径。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>距离</th><th>对绝对差执行的操作</th></tr></thead><tbody><tr><td>曼哈顿距离（p = 1）</td><td><code>ReduceSum</code> 求和</td></tr><tr><td>欧氏距离（p = 2）</td><td><code>Mul</code> 平方，<code>ReduceSum</code> 求和，<code>Sqrt</code> 开方</td></tr><tr><td>切比雪夫距离（p = ∞）</td><td><code>ReduceMax</code> 取最大值</td></tr></tbody></table>
+<p>对其他有限正数 p，代码通过 <code>exp(p × ln(x))</code> 计算幂。为避免对 0 取对数，这个分支在取对数前给每个绝对差加上 <code>1e-7</code>。相等分量和补零列因此也会产生微小的非零贡献。第 5 节的六组测试只覆盖上表中的三条路径。</p>
+<h3 id="33-压缩输出的下标映射">3.3 压缩输出的下标映射</h3>
+<p>第 i 行之前已经写出的距离总数，等于前 i 行的行对数之和。第一行有 N − 1 对，前缀的最后一行有 N − i 对，按等差数列求和得到 <code>i × (2N − i − 1) / 2</code>。再加上当前行内的偏移 <code>j − i − 1</code>，就是最终下标。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">uint64_t</span><span style="color:#E1E4E8"> n_64 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> n;</span></span>
+<span class="line"><span style="color:#F97583">uint64_t</span><span style="color:#E1E4E8"> out_idx </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> (</span><span style="color:#79B8FF">2</span><span style="color:#F97583"> *</span><span style="color:#E1E4E8"> n_64 </span><span style="color:#F97583">-</span><span style="color:#79B8FF"> 1</span><span style="color:#F97583"> -</span><span style="color:#E1E4E8"> i) </span><span style="color:#F97583">*</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">/</span><span style="color:#79B8FF"> 2</span><span style="color:#F97583"> +</span><span style="color:#E1E4E8"> (j </span><span style="color:#F97583">-</span><span style="color:#E1E4E8"> i </span><span style="color:#F97583">-</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">);</span></span>
+<span class="line"><span style="color:#E1E4E8">T result </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> zLocal.</span><span style="color:#B392F0">GetValue</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">);</span></span>
+<span class="line"><span style="color:#79B8FF">this</span><span style="color:#E1E4E8">->yGlobalPtr[out_idx] </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> result;</span></span></code></pre>
+<p>图 1 中的行对 (1, 3) 前面有第 0 行的三个结果，以及本行的 (1, 2)。对应下标为 3 + 1 = 4，写入的距离为 12。可以在<a href="/projects/#ascend-pdist">项目页的交互示例</a>中点选其他行对，核对它们的位置。</p>
+<h2 id="4-性能优化策略">4. 性能优化策略</h2>
+<h3 id="41-双缓冲与数据搬运">4.1 双缓冲与数据搬运</h3>
+<p>输入队列 <code>inQueueX</code>、<code>inQueueY</code> 和输出队列 <code>outQueue</code> 的缓冲深度都设为 2。每个队列有两块缓冲空间，目的是让数据搬运和向量计算有机会交叠。</p>
+<p>从主循环看，每次处理 (i, j) 都要搬入两行。固定 i 时，左边的向量会连续用到 N − i − 1 次。比如第 0 行要与其余 299 行配对，当前实现也会把第 0 行搬入 299 次。后续可以把这一行保留在 UB 中，只轮换右侧向量，再用设备时间线检查访存和计算的重叠程度。</p>
+<h3 id="42-输入对齐与输出预留">4.2 输入对齐与输出预留</h3>
+<p>扩展层把输入列数向上补齐到 16 的整数倍，多出来的列填 0。S2 的原始输入为 2,024 × 2,024，设备侧记录为 2,024 × 2,032。计算曼哈顿距离时，两行新增的 8 列都为 0，求和结果不变。</p>
+<p>输出端另外预留了 32 个元素。下面是 <code>pdist_plugin.cpp</code> 中与输出有关的代码。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">int64_t</span><span style="color:#E1E4E8"> out_len </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> n </span><span style="color:#F97583">*</span><span style="color:#E1E4E8"> (n </span><span style="color:#F97583">-</span><span style="color:#79B8FF"> 1</span><span style="color:#E1E4E8">) </span><span style="color:#F97583">/</span><span style="color:#79B8FF"> 2</span><span style="color:#E1E4E8">;</span></span>
 <span class="line"><span style="color:#F97583">int64_t</span><span style="color:#E1E4E8"> padding </span><span style="color:#F97583">=</span><span style="color:#79B8FF"> 32</span><span style="color:#E1E4E8">;</span></span>
 <span class="line"><span style="color:#B392F0">at</span><span style="color:#E1E4E8">::Tensor result_padded </span><span style="color:#F97583">=</span></span>
-<span class="line"><span style="color:#B392F0">    at</span><span style="color:#E1E4E8">::</span><span style="color:#B392F0">empty</span><span style="color:#E1E4E8">({out_len </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> padding},</span></span>
-<span class="line"><span style="color:#E1E4E8">              self.</span><span style="color:#B392F0">options</span><span style="color:#E1E4E8">());</span></span></code></pre>
-<p>同样的四个点交给这个扩展，<code>out_len</code> 是 6，分配的长度却是 38。扩展把整个缓冲区交给 ACLNN，返回 Python 前再用 <code>slice(0, 0, out_len)</code> 取出前 6 项。换回 300 行，设备上看到的长度就是 44,850 加 32，恰好是记录里的 44,882。</p>
-<p>查这个问题时还有个意外发现。项目里负责推导输出形状的 <code>InferShape</code> 直接照搬了输入形状。用上面的例子一试就能看出问题，它会给出 <code>(4, 2)</code>，而六个距离组成的一维张量应该是 <code>(6,)</code>。扩展自己算了输出长度，绕过了这处错误。所以即便在 Python 里把六个数逐一核对过，也还得单独测一次形状推导。</p>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2027 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html> 
+<span class="line"><span style="color:#B392F0">    at</span><span style="color:#E1E4E8">::</span><span style="color:#B392F0">empty</span><span style="color:#E1E4E8">({out_len </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> padding}, self.</span><span style="color:#B392F0">options</span><span style="color:#E1E4E8">());</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#B392F0">pdist_npu</span><span style="color:#E1E4E8">(x_input, p, result_padded);</span></span>
+<span class="line"><span style="color:#F97583">return</span><span style="color:#E1E4E8"> result_padded.</span><span style="color:#B392F0">slice</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">, </span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">, out_len);</span></span></code></pre>
+<p>S1 有 300 行，实际产生 44,850 个距离。扩展把整块缓冲区传给 ACLNN，因而 <code>msprof</code> 记录的输出长度是 44,882。返回 Python 时，<code>slice</code> 只保留前 44,850 项。预留的 32 个元素在 FP16 下占 64 字节，在 FP32 下占 128 字节。</p>
+<p>这里还要单独检查图模式下的形状推导。工程里的 <code>InferShape</code> 直接把输入形状赋给了输出。对于 300 × 400 的输入，正确的逻辑输出形状应为 <code>(44850,)</code>。PyTorch 扩展自行计算了输出长度，这条调用路径通过校验，并不能证明图模式的形状推导也正确。</p>
+<h3 id="43-核数选择与负载分布">4.3 核数选择与负载分布</h3>
+<p>这版 Host 代码把核数上限设为 20。当补齐后的输入超过 128 KiB 且行数不少于 20 时启动 20 个核，否则使用单核。六组测试中，128 × 64 的 FP16 输入仅占 16 KiB，设备记录显示它只用了一个核。</p>
+<p>S1 的输入占 240,000 字节，启动 20 个核，每核处理 15 行。对第 i 行，内层循环只执行 N − i − 1 次。按这个公式逐行求和，便能算出每个核实际分到多少个行对。</p>
+<div class="timing-table" role="region" aria-label="S1 用例中不同计算核的任务量" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>核编号</th><th align="right">行号范围</th><th align="right">行对数</th></tr></thead><tbody><tr><td>0</td><td align="right">0 至 14</td><td align="right">4,380</td></tr><tr><td>9</td><td align="right">135 至 149</td><td align="right">2,355</td></tr><tr><td>19</td><td align="right">285 至 299</td><td align="right">105</td></tr></tbody></table>
+</div>
+<p>首核要计算的距离数约为末核的 <strong>41.7 倍</strong>。如果直接把 44,850 个输出位置均分给 20 个核，每核只需负责 2,242 或 2,243 个行对。这样切分时，核的起点可能落在一行中间，可以利用第 3.3 节的前缀和定位起始行。这一方案还需要在同一台设备上实测。</p>
+<h2 id="5-测试验证与性能分析">5. 测试验证与性能分析</h2>
+<h3 id="51-测试环境与计时方法">5.1 测试环境与计时方法</h3>
+<p>测试平台为 Ascend 910B，使用 PyTorch NPU 调用自定义算子，CPU 端以 <code>torch.pdist</code> 为基准。以下数据来自初赛时的 <code>test_final.py</code> 和当时保存的测试输出。</p>
+<ul>
+<li><strong>NPU 端</strong>先将输入传到设备，预热一次并同步，再计时调用一次自定义算子，等待 <code>torch.npu.synchronize()</code> 返回后停止计时。</li>
+<li><strong>CPU 端</strong>将同一份输入转为 FP32，再计时调用一次 <code>torch.pdist</code>。类型转换在计时开始前完成。</li>
+<li><strong>结果校验</strong>在计时结束后进行。NPU 输出拷回 CPU，两边都转为 FP32，再逐项比较。</li>
+</ul>
+<p>以 S1 为例，<code>msprof</code> 的第二次 Pdist 任务耗时为 2,340.987 μs，约 2.341 ms。脚本记录的 2.4486 ms 还包括框架调用、扩展层处理和等待设备完成的时间。下文比较 CPU 和 NPU 时统一使用脚本计时。</p>
+<h3 id="52-精度验证">5.2 精度验证</h3>
+<p>测试脚本对每个输出计算相对误差，取最大值与该组阈值比较。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">rel_diff </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> (</span></span>
+<span class="line"><span style="color:#E1E4E8">    (npu_res </span><span style="color:#F97583">-</span><span style="color:#E1E4E8"> cpu_res).abs() </span><span style="color:#F97583">/</span><span style="color:#E1E4E8"> (cpu_res.abs() </span><span style="color:#F97583">+</span><span style="color:#79B8FF"> 1e-9</span><span style="color:#E1E4E8">)</span></span>
+<span class="line"><span style="color:#E1E4E8">).max().item()</span></span></code></pre>
+<p><strong>表 1　六组用例的精度测试结果</strong></p>
+<div class="timing-table" role="region" aria-label="Pdist 六组测试的输入参数、误差与阈值" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>用例与输入配置</th><th align="right">最大相对误差</th><th align="right">阈值</th></tr></thead><tbody><tr><td><strong>S1</strong>　300 × 400，FP16，p=2</td><td align="right">0.000488</td><td align="right">0.005</td></tr><tr><td><strong>S2</strong>　2,024 × 2,024，FP16，p=1</td><td align="right">0.000315</td><td align="right">0.005</td></tr><tr><td><strong>Coverage</strong>　512 × 1,280，FP32，p=2</td><td align="right">0.000000</td><td align="right">0.0001</td></tr><tr><td><strong>Large Val</strong>　1,280 × 1,280，FP32，p=2</td><td align="right">0.000000</td><td align="right">0.0001</td></tr><tr><td><strong>P=Inf</strong>　128 × 64，FP16，p=∞</td><td align="right">0.000488</td><td align="right">0.005</td></tr><tr><td><strong>Stress</strong>　20,000 × 2,048，FP16，p=2</td><td align="right">0.000451</td><td align="right">0.001</td></tr></tbody></table>
+</div>
+<p>六组用例均通过校验。四组 FP16 测试的最大相对误差不超过 0.000488。两组 FP32 测试按脚本保留六位小数，显示为 0.000000。</p>
+<h3 id="53-性能对比">5.3 性能对比</h3>
+<p>加速比按 CPU 耗时除以 NPU 耗时计算，大于 1 表示该组 NPU 用时更短。</p>
+<p><strong>表 2　CPU 与 NPU 单次调用耗时（毫秒）</strong></p>
+<div class="timing-table" role="region" aria-label="Pdist 六组用例的单次耗时与加速比" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>用例</th><th align="right">CPU</th><th align="right">NPU</th><th align="right">加速比</th></tr></thead><tbody><tr><td>S1</td><td align="right">8.6360</td><td align="right">2.4486</td><td align="right"><strong>3.53×</strong></td></tr><tr><td>S2</td><td align="right">68.1517</td><td align="right">130.8870</td><td align="right">0.52×</td></tr><tr><td>Coverage</td><td align="right">3.7971</td><td align="right">6.8254</td><td align="right">0.56×</td></tr><tr><td>Large Val</td><td align="right">14.3497</td><td align="right">41.4712</td><td align="right">0.35×</td></tr><tr><td>P=Inf</td><td align="right">1.0250</td><td align="right">4.1625</td><td align="right">0.25×</td></tr><tr><td>Stress</td><td align="right">10,828.6252</td><td align="right">13,294.1380</td><td align="right">0.81×</td></tr></tbody></table>
+</div>
+<figure class="article-figure">
+  <a href="/blog-figures/pdist/performance.png" aria-label="查看初赛报告性能对比原图">
+    <img src="/blog-figures/pdist/performance.png" width="3000" height="3600" loading="lazy" decoding="async" alt="六组用例中仅 S1 的加速比超过 1。压力测试的 NPU 和 CPU 耗时分别约为 13.29 秒和 10.83 秒。">
+  </a>
+  <figcaption>图 2　初赛报告中的加速比与耗时对比。上图虚线对应 1 倍，下图的耗时轴为对数刻度。</figcaption>
+</figure>
+<h3 id="54-结果分析">5.4 结果分析</h3>
+<p><strong>S1 和 Stress 使用相同的欧氏距离分支。</strong> S1 只计算 44,850 个距离，Stress 需要计算 199,990,000 个距离，每对向量的长度也从 400 增至 2,048。Stress 在 NPU 上用时 13.29 秒，比 CPU 多约 2.47 秒。仅凭一次调用的总耗时，还无法区分重复搬入、类型转换和核间负载不均各占多少。</p>
+<p><strong>S2 的计时包含输入补齐。</strong> 这一组计算曼哈顿距离，内核取绝对值后直接求和。它没有执行通用分支的对数和指数运算，但扩展需要在设备端分配新张量并复制原始列。要量出补齐本身的开销，可以在计时前准备一份已补齐的输入，与原始输入做同机对照。</p>
+<figure class="article-figure">
+  <a href="/blog-figures/pdist/test-output.png" aria-label="查看六组测试的终端输出原图">
+    <img src="/blog-figures/pdist/test-output.png" width="1094" height="735" loading="lazy" decoding="async" alt="初赛测试脚本输出，列出 S1、S2、Coverage、Large Value Range、P=Inf、Stress 的校验结果、耗时和加速比。">
+  </a>
+  <figcaption>图 3　初赛时保留的终端输出。图中的 Rel Diff 是每组全部输出中的最大相对误差。</figcaption>
+</figure>
+<p>这次验收覆盖了六种输入配置，每组只计时一次，CPU 和 NPU 的预热方式也不同。要继续优化，我会先固定输入和线程数，让两端充分预热，再分别测试按行分核、按行对分核以及复用左侧向量的版本。比较多次运行的中位耗时，再看最后一个核何时结束，就能判断下一步该优先改分核还是改搬运。</p>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2027 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html> 
