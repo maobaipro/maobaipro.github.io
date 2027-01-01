@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>怎么优化 ASC25 的 RNA 赛题 · 李垚璐 · Yaolu Li</title><meta name="description" content="三份数据从 896 分钟跑到 48 分钟。我们用 perf 和 VTune 追查线程等待，再把耗时最长的任务拆开并行跑。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/asc25-rna/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="怎么优化 ASC25 的 RNA 赛题 · 李垚璐 · Yaolu Li"><meta property="og:description" content="三份数据从 896 分钟跑到 48 分钟。我们用 perf 和 VTune 追查线程等待，再把耗时最长的任务拆开并行跑。"><meta property="og:url" content="https://maobaipro.github.io/blog/asc25-rna/"><link rel="stylesheet" href="/_astro/_page_.WzkZvQ7N.css" />
+<link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
+<link rel="stylesheet" href="/_astro/_slug_.N7bpcPTa.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 博客</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>怎么优化 ASC25 的 RNA 赛题</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2027-01-01T00:00:00.000Z" data-astro-cid-gjtny2mx>2027/01/01</time>    <ul class="post-tags" role="list" aria-label="文章标签" data-astro-cid-gjtny2mx> <li data-astro-cid-gjtny2mx><a href="/blog/tag/%E9%AB%98%E6%80%A7%E8%83%BD%E8%AE%A1%E7%AE%97/" data-astro-cid-gjtny2mx>高性能计算</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/%E6%80%A7%E8%83%BD%E5%88%86%E6%9E%90/" data-astro-cid-gjtny2mx>性能分析</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/%E8%AE%A1%E7%AE%97%E7%94%9F%E7%89%A9%E5%AD%A6/" data-astro-cid-gjtny2mx>计算生物学</a></li> </ul> </div> </header>  <div class="post-body prose max-w-none" data-astro-cid-gjtny2mx>  <p>在 2025 年 ASC 世界大学生超级计算机竞赛初赛中，我们把 RNA 赛题的运行时间从 <strong>896 分钟缩短到 48 分钟</strong>。排查最慢的程序时，我们发现了一段反复检查队列的代码。它每次只请求休眠 1 微秒，休眠函数却排在了 VTune 的 CPU 时间榜首。</p>
+<p>从将近 15 个小时追到这一微秒，得先把三份数据跑一遍。</p>
+<h2 id="把手动跑的命令连成一张图">把手动跑的命令连成一张图</h2>
+<p>这道题要从三份测序数据中找出 RNA 上可能发生 5-甲基胞嘧啶（m5C）修饰的位置。赛方给了参考流程，里面好几个程序各干一段活。结果要跟标准结果对得上，计时从数据清理程序 <code>cutseq</code> 开始，一直算到最后一份结果写完。前面建索引的时间单独放在外面。</p>
+<p>我们先照着示例一份一份跑。每个程序结束时，检查它写出来的中间文件，记下耗时。等三份数据都跑通，再把原来需要手动接起来的命令写进同一个工作流文件 Snakefile。</p>
+<p>怎么把一长串命令拆开？我习惯从最后要交的文件往回找。谁生成它，谁就占一条规则。这个程序要读的文件，又是谁写的？把文件名填到相邻规则的输入和输出里，工作流调度工具 <a href="https://snakemake.readthedocs.io/en/stable/snakefiles/rules.html">Snakemake</a> 就能把它们连成一张有向无环图（DAG）。顺着图 1 的箭头，就能看出每个任务得等哪些文件准备好。</p>
+<figure class="article-figure">
+  <a href="/blog-figures/asc25-rna/fig-1.png" aria-label="查看图 1 的原图">
+    <img src="/blog-figures/asc25-rna/fig-1.png" width="2361" height="1315" loading="lazy" decoding="async" alt="三份数据各自处理，分支在末端汇合">
+  </a>
+  <figcaption>图 1　Snakemake 生成的任务依赖图。每个框代表一个任务，箭头表示先后依赖。</figcaption>
+</figure>
+<p>看这张图可以先略过框里的小字。最上面从一个共同的准备任务分出三条线，分别对应三份数据。沿中间那条往下走，到 <code>dedup_mapping</code> 附近又分出几路，最后在 <code>join_pileup</code> 汇合。图上有两处可以并行，一处在三份数据之间，另一处藏在每一份数据里面。</p>
+<p>先动哪一处？把串行运行的耗时按处理阶段汇总，最后一个阶段就占了 <strong>786 分钟</strong>。</p>
+<div class="timing-table" role="region" aria-label="各处理阶段耗时" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>处理阶段</th><th align="right">三份合计</th><th align="right">占基线时间</th></tr></thead><tbody><tr><td>数据清理</td><td align="right">8 分钟</td><td align="right">0.9%</td></tr><tr><td>rRNA、tRNA 比对</td><td align="right">19 分钟</td><td align="right">2.1%</td></tr><tr><td>基因组比对</td><td align="right">34 分钟</td><td align="right">3.8%</td></tr><tr><td>文件排序</td><td align="right">4 分钟</td><td align="right">0.4%</td></tr><tr><td>合并、统计和去重</td><td align="right">45 分钟</td><td align="right">5.0%</td></tr><tr><td><strong>位点检测与过滤</strong></td><td align="right"><strong>786 分钟</strong></td><td align="right"><strong>87.7%</strong></td></tr><tr><td>合计</td><td align="right">896 分钟</td><td align="right">100%</td></tr></tbody></table>
+</div>
+<p>光是位点检测与过滤，三份数据各自就花了 259 分 31 秒、254 分 31 秒和 272 分 03 秒。哪怕只拿一份来分析，也能碰到这个问题。</p>
+<p>假如能把 4 分钟的排序优化到完全不花时间，整场也只省 4 分钟。位点检测与过滤的耗时只要减少一成，就能省下将近 79 分钟。我们首先注意到这个阶段反复调用的程序 <code>hisat-3n-table</code>。</p>
+<h2 id="从位点检测一路追到一行-sleep">从位点检测一路追到一行 sleep</h2>
+<p>我们用 Linux 性能分析工具 perf 单独观察了一次 <code>hisat-3n-table</code> 的运行。图 2 末行显示，这次采集持续了 2,960.88 秒，约 49 分钟。前面的 786 分钟算的是三份数据在整个阶段的合计。</p>
+<figure class="article-figure">
+  <a href="/blog-figures/asc25-rna/fig-2.png" aria-label="查看图 2 的原图">
+    <img src="/blog-figures/asc25-rna/fig-2.png" width="931" height="302" loading="lazy" decoding="async" alt="perf stat 记录的 CPU 时间、上下文切换与实际耗时">
+  </a>
+  <figcaption>图 2　perf stat 的统计结果。首行是累计 CPU 时间，末行是实际经过时间。</figcaption>
+</figure>
+<p>我读这张图会先算个除法。把第一行的 <code>task-clock</code> 从毫秒换成秒，再除以最后一行的时间。</p>
+<blockquote>
+<p>8,074.67 CPU 秒 ÷ 2,960.88 秒 ≈ 2.73 个逻辑 CPU</p>
+</blockquote>
+<p>同一张图里还记了约 8.87 亿次上下文切换。这个程序开了好些工作线程，平均却只用上不到三个逻辑 CPU。线程都在哪儿停下来了？带着这个问题再看图 3 的函数采样。</p>
+<figure class="article-figure">
+  <a href="/blog-figures/asc25-rna/fig-3.png" aria-label="查看图 3 的原图">
+    <img src="/blog-figures/asc25-rna/fig-3.png" width="1374" height="250" loading="lazy" decoding="async" alt="perf 函数采样中的 Self 和 Children 两列">
+  </a>
+  <figcaption>图 3　按 CPU 周期采样得到的函数列表。字符读取、互斥锁和休眠相关的函数都出现在前列。</figcaption>
+</figure>
+<p>这里有两列容易看混。<code>Self</code> 表示样本直接落在这个函数里的占比，<code>Children</code> 把它调用的下层函数也算进来。顺着同一条调用栈往上看，同一份开销可能出现在好几个父函数名下。</p>
+<p>拿 <code>sys_nanosleep</code> 举例。它的 <code>Children</code> 是 9.33%，<code>Self</code> 只有 0.12%。如果直接把 9.33% 当成这个函数自身的开销，很容易追错地方。再看两个自身占比较高的函数，<code>_IO_getc</code> 有 16.61%，<code>pthread_mutex_lock</code> 有 8.69%。这让我们有理由回到程序里查它怎样读入数据，又怎样在线程间传递数据。</p>
+<p>想在 Linux 上得到类似的两张图，可以把下面三行存成 Bash 脚本，把待测程序和参数传给它。第一行统计整次运行，第二行再跑一遍采集调用栈，第三行展开结果。第二遍记得检查程序有没有因为上次的输出还在，直接跳过计算。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#B392F0">perf</span><span style="color:#9ECBFF"> stat</span><span style="color:#79B8FF"> -e</span><span style="color:#9ECBFF"> task-clock,context-switches,cpu-migrations,cycles,instructions</span><span style="color:#79B8FF"> --</span><span style="color:#9ECBFF"> "</span><span style="color:#79B8FF">$@</span><span style="color:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#B392F0">perf</span><span style="color:#9ECBFF"> record</span><span style="color:#79B8FF"> -e</span><span style="color:#9ECBFF"> cycles</span><span style="color:#79B8FF"> -F</span><span style="color:#79B8FF"> 99</span><span style="color:#79B8FF"> --call-graph</span><span style="color:#9ECBFF"> dwarf</span><span style="color:#79B8FF"> --</span><span style="color:#9ECBFF"> "</span><span style="color:#79B8FF">$@</span><span style="color:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#B392F0">perf</span><span style="color:#9ECBFF"> report</span><span style="color:#79B8FF"> --stdio</span><span style="color:#79B8FF"> --children</span><span style="color:#79B8FF"> --sort</span><span style="color:#9ECBFF"> comm,dso,symbol</span></span></code></pre>
+<p>打开 <code>perf report</code> 的输出后，先按进程名找到自己的程序。遇到读字符、加锁这类库函数，可以沿调用栈往上找，直到出现自己能改的那一层。图 3 第一行还有个 <code>[unknown]</code>。如果采样结果里也有这么大一块未解析的调用栈，我会先检查二进制对应的调试符号和栈展开方式。</p>
+<p>接着，我们用 Intel VTune 按 CPU Time 排序。图 4 里排在第一位的正是 <code>__sleep_for</code>。</p>
+<figure class="article-figure">
+  <a href="/blog-figures/asc25-rna/fig-4.png" aria-label="查看图 4 的原图">
+    <img src="/blog-figures/asc25-rna/fig-4.png" width="714" height="212" loading="lazy" decoding="async" alt="VTune 按累计 CPU 时间排序的函数列表">
+  </a>
+  <figcaption>图 4　VTune 热点列表。排在休眠函数后面的是逐行读取和互斥锁操作。</figcaption>
+</figure>
+<p>图里 <code>__sleep_for</code> 那一行有 8,780.223 秒。最容易误读的地方是把 CPU Time 当成了线程睡着的时长。前者会跨线程累积，线程睡着、离开 CPU 的那段时间也不会直接出现在 <code>cycles</code> 样本里。我们拿着这个函数名往源码里找，才能知道程序到底在等什么。排在它后面的 <code>getline</code> 和 <code>__pthread_mutex_lock</code>，又指向了刚才看到的读取和加锁。</p>
+<p>我们顺着 <code>hisat_3n_table.cpp</code> 和几个头文件看下去，先找到了线程入口。主线程逐行读取数据，工作线程跑 <code>Positions::append</code>，另有一个输出线程执行 <code>Positions::outputFunction</code>。中间靠队列交接工作。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span>主线程读入 → append 工作线程处理</span></span>
+<span class="line"><span>                       ↓</span></span>
+<span class="line"><span>                处理结果进入队列</span></span>
+<span class="line"><span>                       ↓</span></span>
+<span class="line"><span>              output 线程取出并写文件</span></span></code></pre>
+<p>读入这一头，<code>getline</code> 每次取一行。我们还注意到程序会反复访问参考数据。数据可能已经在缓冲区里，光是逐个取字符、拼字符串，也会在 CPU 采样里留下很多记录。</p>
+<p>再看线程之间怎么传数据。原程序为了少做内存分配，已经有了 <code>freeLinePool</code> 和 <code>freePositionPool</code>。用完的对象清空以后放回池里，下次拿出来继续用。点进管理这些对象的 <code>SafeQueue</code>，就能看到 perf 里那把锁了。入队和出队要拿锁。</p>
+<p>顺着休眠函数的调用位置找回去，我们在检查队列的地方找到了这个循环。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">while</span><span style="color:#E1E4E8"> (</span><span style="color:#F97583">!</span><span style="color:#E1E4E8">positions->linePool.</span><span style="color:#B392F0">empty</span><span style="color:#E1E4E8">() </span><span style="color:#F97583">||</span></span>
+<span class="line"><span style="color:#E1E4E8">       positions->outputPositionPool.</span><span style="color:#B392F0">size</span><span style="color:#E1E4E8">() </span><span style="color:#F97583">></span><span style="color:#79B8FF"> 100000</span><span style="color:#E1E4E8">) {</span></span>
+<span class="line"><span style="color:#B392F0">    this_thread</span><span style="color:#E1E4E8">::</span><span style="color:#B392F0">sleep_for</span><span style="color:#E1E4E8">(</span><span style="color:#B392F0">std</span><span style="color:#E1E4E8">::</span><span style="color:#B392F0">chrono</span><span style="color:#E1E4E8">::</span><span style="color:#B392F0">microseconds</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">));</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p>这段代码最容易看漏的是第一行的感叹号。只要 <code>linePool</code> 里还有任务，或者输出队列积压超过 10 万项，走到这里的线程就先睡一会儿，醒来再问一遍。<a href="https://man7.org/linux/man-pages/man2/nanosleep.2.html">请求休眠 1 微秒</a>，也得等操作系统重新调度它，才能接着跑。</p>
+<p>现在可以把几张截图连起来看了。一个线程每醒一次，就可能重新拿锁查队列。要是处理端还没消化完，或者结果还没写出去，它又要睡回去。即使把休眠间隔调得很小，队列里的工作也得有人做完。</p>
+<p>如果重跑到这里，我会给两个条件分别记次数，再看同一时段队列长度怎么变。前一个条件经常成立，就去看处理线程什么时候取走任务。后一个条件一直成立，就跟着输出线程看它每秒能写出多少条。两种情况在热点表里都可能只剩下同一个 <code>sleep_for</code>。</p>
+<h2 id="第一轮改动三份数据一起跑">第一轮改动，三份数据一起跑</h2>
+<p>看到线程在等，我们先动了程序外面那张依赖图。原因很直接，三份数据各自要跑四五个小时，一份没处理完，另外两份原来连开始的机会都没有。现在三个计算节点各接一份数据。某条分支的输入到齐，它的下游任务就能启动，只有需要三份结果的任务留在汇合处等。</p>
+<p>这版跑了 <strong>170 分钟</strong>。相对原先的 896 分钟，第一轮快了 <strong>5.27 倍</strong>。</p>
+<figure class="article-figure">
+  <a href="/blog-figures/asc25-rna/fig-5.png" aria-label="查看图 5 的原图">
+    <img src="/blog-figures/asc25-rna/fig-5.png" width="1706" height="962" loading="lazy" decoding="async" alt="Snakemake 时间线上第二份数据的长任务最后结束">
+  </a>
+  <figcaption>图 5　三节点并行后的任务时间线。横轴是实际时刻，每条彩色横线表示一个任务的运行区间。</figcaption>
+</figure>
+<p>三个节点怎么能快五倍多？顺着图 5 的横轴看，中间四条标着 <code>rep2</code> 的长彩条都属于第二份数据。大约从 8 点 15 分到 9 点 40 分，这四路工作也在同时跑。图 1 里两处可以并行的地方都用上了。</p>
+<p>这张图还能告诉我们下一步改哪里。第一份和第三份的几条长任务大约在 9 点前后结束，第二份却一直拖到接近 9 点 52 分。如果只把已经结束的那两份各提早十分钟，最后的汇总照样得等第二份。<strong>串行时先找耗时最大的阶段，并行以后还要找最后交结果的那条分支。</strong></p>
+<h2 id="把时间线上最长的几条任务拆开">把时间线上最长的几条任务拆开</h2>
+<p>我们先沿着 Snakefile 回查了一遍中间文件。比如原流程里的 <code>combine_runs</code> 在这批输入上用不上，就省掉了这次合并。另一些文件生成后没有下游读取，比如 <code>stat_mapping_number</code>，也一并去掉。后面还要读的排序结果则留在图里。</p>
+<p>去重这一步更有意思。我们试过省掉它，结果后面的位点检测与过滤反而多跑了约两分钟，最终筛出的位点数也有变化。这里要把前后两段的时间一起算，还得拿新结果重新验收。它和清理没人读的临时文件有一个重要区别，后面程序拿到的数据变了。</p>
+<p>接着轮到 <code>SafeQueue</code>。翻开它的实现，<code>push</code> 只在锁内往队列里放一个元素，<code>empty</code> 更短，只查一下队列。我们想试试，临界区这么短，能不能让抢不到锁的线程在 CPU 上稍等片刻，省去阻塞后再唤醒的代价？于是我们用 <a href="https://en.cppreference.com/w/cpp/atomic/atomic_flag.html"><code>std::atomic_flag</code></a> 实现了一把自旋锁，替换了原来的 <code>mutex</code>。下面是加锁和解锁的关键代码。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">while</span><span style="color:#E1E4E8"> (lock_.</span><span style="color:#B392F0">test_and_set</span><span style="color:#E1E4E8">(</span><span style="color:#B392F0">std</span><span style="color:#E1E4E8">::memory_order_acquire)) {</span></span>
+<span class="line"><span style="color:#6A737D">    // 其他线程仍持有锁，继续检查</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span>
+<span class="line"><span style="color:#6A737D">// 访问共享队列</span></span>
+<span class="line"><span style="color:#E1E4E8">lock_.</span><span style="color:#B392F0">clear</span><span style="color:#E1E4E8">(</span><span style="color:#B392F0">std</span><span style="color:#E1E4E8">::memory_order_release);</span></span></code></pre>
+<p>同一时刻仍然只允许一个线程操作队列。改动发生在没抢到锁的那段时间。假如持锁者只做一次很短的入队操作，等锁的线程转几圈也许就拿到了。要是持锁线程被调度出去，剩下的线程却还在占着 CPU 反复试。比较互斥锁版和自旋锁版时，我会把每秒处理的记录数和总耗时放在一起看。光看 CPU 利用率，自旋很容易显得很忙。</p>
+<p>改完队列，再看图 5 里那几条长任务。原先一条长任务内部已经有工作线程，可读入和输出仍然集中在少数线程上。继续加工作线程，大家还要经过同一批队列。我们换了个拆法，把并行的机会挪到了程序外面。</p>
+<p>为此，我们写了两个脚本。<code>split_sam.py</code> 把大输入切成带编号的块，Snakemake 把每一块交给独立的任务。每个任务有自己的读入和输出，任务之间不用再争同一把队列锁。跑完以后，<code>combine_tsv_gz.py</code> 按输出类别归并各块的结果，下游依然接收原来那几类文件。</p>
+<p>这版工作流启动时，Snakemake 打印的作业统计里连续出现了四个 <code>42</code>。每一行对应一类输出，数字是这类输出需要跑的任务数。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span>每份数据分成 14 块</span></span>
+<span class="line"><span>         ↓</span></span>
+<span class="line"><span>3 份数据 × 14 块 = 每类 42 个任务</span></span>
+<span class="line"><span>         ↓</span></span>
+<span class="line"><span>4 类输出 × 42 个任务 = 168 个分块任务</span></span>
+<span class="line"><span>         ↓</span></span>
+<span class="line"><span>各类结果分别汇合，再交给下游</span></span></code></pre>
+<p>这次 Snakemake 共列出 210 个作业，光这四类就占了 168 个。它们可以陆续开工，哪个核先空出来，调度器就有机会再分一块给它。这里的 14 是当年这版程序的选择。换到另一台机器上，我最想看的是最后几块拖了多久，以及额外的拆分和合并花了多久。</p>
+<p>我们还给开头的 <code>cutseq</code> 增加了线程，单项从 <strong>4 分钟降到 2 分钟</strong>，快了 <strong>2 倍</strong>。另一次尝试是把输出放到写入更快的 <code>/dev/shm</code>。写入测试成绩很好，整个流程却只省了几分钟。回到那张时间线就容易理解了。只要别的分支还在算，提前写完的文件也得等着一起汇总。</p>
+<h2 id="19-点-43-分最后一个作业跑完">19 点 43 分，最后一个作业跑完</h2>
+<p>2025 年 2 月 21 日，第一批作业在 18 点 55 分 23 秒启动。到 19 点 43 分 11 秒，Snakemake 打出 <code>210 of 210 steps (100%) done</code>。两者相隔 <strong>47 分 48 秒</strong>。</p>
+<p>把这次用时取整到 48 分钟，就能和前两版放在一起比较。</p>
+<div class="timing-table" role="region" aria-label="三版工作流耗时和加速比" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>当时跑到哪一步</th><th align="right">耗时</th><th align="right">较上一版</th><th align="right">较最初</th></tr></thead><tbody><tr><td>三份数据依次处理</td><td align="right">896 分钟</td><td align="right">基线</td><td align="right">1.00 倍</td></tr><tr><td>三节点并行，分支重叠执行</td><td align="right">170 分钟</td><td align="right">5.27 倍</td><td align="right">5.27 倍</td></tr><tr><td>继续精简流程、改队列并拆分长任务等</td><td align="right">48 分钟</td><td align="right">3.54 倍</td><td align="right"><strong>18.67 倍</strong></td></tr></tbody></table>
+</div>
+<p>第一轮省了 726 分钟，后面的改动合起来又省了 122 分钟。算下来，同一批数据少等了 <strong>14 小时 8 分钟</strong>。</p>
+<p>按<a href="https://www.asc-events.net/StudentChallenge/ASC25/static/ASC25_Preliminary_Round_Announcement.pdf#page=13">当届初赛要求</a>，精确率至少要达到 95%，重合位点的 Pearson 相关系数至少要达到 0.90。我们送验后得到的精确率和相关系数分别为 <strong>95.71%</strong> 和 <strong>0.9961358</strong>。</p>
+<p>跑到 48 分钟后，我们又测了一遍各阶段耗时。最初占去近九成时间的位点检测与过滤已经让出了第一位。下一轮要查的，是流程前段的非编码 RNA 比对。</p>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2027 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html> 
