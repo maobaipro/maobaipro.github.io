@@ -1,43 +1,241 @@
-<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>一次 RMSNorm 性能测试里的两行 clone() · 李垚璐 · Yaolu Li</title><meta name="description" content="复制两份输入花了 9.86 微秒，比内核计算的时间还长。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/rmsnorm-profile/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="一次 RMSNorm 性能测试里的两行 clone() · 李垚璐 · Yaolu Li"><meta property="og:description" content="复制两份输入花了 9.86 微秒，比内核计算的时间还长。"><meta property="og:url" content="https://maobaipro.github.io/blog/rmsnorm-profile/"><link rel="stylesheet" href="/_astro/_page_.WzkZvQ7N.css" />
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164f40"><meta name="generator" content="Astro v4.0.2"><title>基于 Ascend C 的 Fused Add + RMSNorm 算子优化 · 李垚璐 · Yaolu Li</title><meta name="description" content="在昇腾 910B 上融合残差加法和 RMSNorm，按行分配计算任务。结合 8 组性能测试，分析行宽对分块和内核选择的影响。"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://maobaipro.github.io/blog/rmsnorm-profile/"><link rel="alternate" type="application/rss+xml" title="李垚璐 · Yaolu Li" href="/rss.xml"><meta property="og:locale" content="zh_CN"><meta property="og:type" content="article"><meta property="og:title" content="基于 Ascend C 的 Fused Add + RMSNorm 算子优化 · 李垚璐 · Yaolu Li"><meta property="og:description" content="在昇腾 910B 上融合残差加法和 RMSNorm，按行分配计算任务。结合 8 组性能测试，分析行宽对分块和内核选择的影响。"><meta property="og:url" content="https://maobaipro.github.io/blog/rmsnorm-profile/"><link rel="stylesheet" href="/_astro/_page_.WzkZvQ7N.css" />
 <link rel="stylesheet" href="/_astro/_page_.O01Fz6II.css" />
-<link rel="stylesheet" href="/_astro/_slug_.N7bpcPTa.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 博客</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>一次 RMSNorm 性能测试里的两行 clone()</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2026-12-14T00:00:00.000Z" data-astro-cid-gjtny2mx>2026/12/14</time>    <ul class="post-tags" role="list" aria-label="文章标签" data-astro-cid-gjtny2mx> <li data-astro-cid-gjtny2mx><a href="/blog/tag/Ascend%20C/" data-astro-cid-gjtny2mx>Ascend C</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/%E6%80%A7%E8%83%BD%E5%88%86%E6%9E%90/" data-astro-cid-gjtny2mx>性能分析</a></li> </ul> </div> </header>  <div class="post-body prose max-w-none" data-astro-cid-gjtny2mx>  <p>我们在昇腾 NPU 上测 <a href="/projects/#fused-rmsnorm">Fused Add + RMSNorm</a> 时，用了一组 <code>256 × 1024</code> 的 FP16 输入。测试脚本报出来的耗时是每步 16.888 微秒。可要是打开性能记录，找到融合算子那一行，用总耗时除以调用次数，算出来只有 7.028 微秒。</p>
-<p>相差 9.86 微秒，已经够这个内核再跑一遍了。</p>
-<p>顺着调用次数往下看，预热结束后，脚本一共跑了五步。记录里有五次融合计算，还有十次张量复制。每算一次就要复制两次，正好和测试函数开头的两行代码对上。</p>
-<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#E1E4E8">x1 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> x.clone()</span></span>
-<span class="line"><span style="color:#E1E4E8">r1 </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> residual.clone()</span></span></code></pre>
-<p>为什么每次都要复制？这版算子会直接改传进来的两个张量。残差相加的结果写回 <code>r1</code>，归一化并乘上权重的结果写回 <code>x1</code>。要是把原来的 <code>x</code> 和 <code>residual</code> 直接传进去，第一步跑完，下一步用的就已经是改过的数据了。</p>
-<p>十次复制总共花了 49.301 微秒。平摊到五步里，每步 9.860 微秒，占总耗时的 <strong>58.4%</strong>。再加上内核的 7.028 微秒，恰好就是汇总表里的 16.888 微秒。</p>
-<p>用来对照的 PyTorch 版本也先复制两份输入，再在同一台 NPU 上分步计算，平均每步 87.801 微秒。两边都算上复制时间，87.801 除以 16.888，这组的加速比约为 5.2。</p>
+<link rel="stylesheet" href="/_astro/_slug_.N7bpcPTa.css" /></head> <body> <a class="skip-link" href="#main-content">跳到正文</a> <header class="site-header" id="top"> <div class="site-bar"> <a class="site-brand" href="/" aria-label="李垚璐的个人站首页" lang="en">Yaolu Li</a> <nav class="site-nav" aria-label="主导航"> <a href="/">首页</a><a href="/research/">论文</a><a href="/projects/">项目</a><a href="/blog/" aria-current="page">博客</a><a href="/cv/">简历</a> </nav> </div> </header> <div class="site-wrap">  <main id="main-content" class="site-main">  <article class="blog-post" data-astro-cid-gjtny2mx> <nav class="back-nav" aria-label="博客导航" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 博客</a> </nav> <header class="post-header" data-astro-cid-gjtny2mx> <h1 data-astro-cid-gjtny2mx>基于 Ascend C 的 Fused Add + RMSNorm 算子优化</h1> <div class="post-meta" data-astro-cid-gjtny2mx> <time datetime="2026-12-14T00:00:00.000Z" data-astro-cid-gjtny2mx>2026/12/14</time>    <ul class="post-tags" role="list" aria-label="文章标签" data-astro-cid-gjtny2mx> <li data-astro-cid-gjtny2mx><a href="/blog/tag/Ascend%20C/" data-astro-cid-gjtny2mx>Ascend C</a></li><li data-astro-cid-gjtny2mx><a href="/blog/tag/%E6%80%A7%E8%83%BD%E5%88%86%E6%9E%90/" data-astro-cid-gjtny2mx>性能分析</a></li> </ul> </div> </header>  <div class="post-body prose max-w-none" data-astro-cid-gjtny2mx>  <p>我们用 Ascend C 在昇腾 910B 上实现了 <a href="/projects/#fused-rmsnorm">Fused Add + RMSNorm</a>。残差加法的结果既要写回原张量，又要参与下一步归一化。把这两步放进同一个内核，RMSNorm 就能直接使用片上缓冲区里的残差和，省去一次从全局内存读回的操作。</p>
+<p>在 256 × 1024 的 FP16 输入上，PyTorch 分步实现每步执行 10 次计算和类型转换，融合后只需调用一次内核。计入测试脚本准备输入的两次复制，Profiler 记录的每步算子总耗时从 <strong>87.801 μs 降至 16.888 μs</strong>。</p>
+<h2 id="1-算子定义">1. 算子定义</h2>
+<p>输入 <code>x</code> 和残差 <code>residual</code> 都是 M 行、H 列的矩阵，权重 <code>weight</code> 是长度为 H 的向量。设第 i 行相加的结果为 zᵢ，先求这一行所有元素的平方均值，再加上 ε 并开方。行内每个元素共用这个分母，最后按列乘上权重。</p>
+<math display="block" style="font-size:1.2em" aria-label="第 i 行第 j 列的输出等于残差和 z i j 乘以第 j 列权重，再除以该行平方均值加上 epsilon 的平方根">
+  <msub><mi>y</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo>
+  <mfrac>
+    <mrow><msub><mi>z</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><msub><mi>w</mi><mi>j</mi></msub></mrow>
+    <msqrt><mfrac><mn>1</mn><mi>H</mi></mfrac><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>H</mi></munderover><msubsup><mi>z</mi><mrow><mi>i</mi><mi>k</mi></mrow><mn>2</mn></msubsup><mo>+</mo><mi>ε</mi></msqrt>
+  </mfrac>
+</math>
+<p>精度测试用下面的 PyTorch 实现生成两份参考结果。ε 取 10⁻⁶。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#F97583">def</span><span style="color:#B392F0"> reference</span><span style="color:#E1E4E8">(x, r, w, eps</span><span style="color:#F97583">=</span><span style="color:#79B8FF">1e-6</span><span style="color:#E1E4E8">):</span></span>
+<span class="line"><span style="color:#E1E4E8">    z </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> r </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> x</span></span>
+<span class="line"><span style="color:#E1E4E8">    v </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> z.float()</span></span>
+<span class="line"><span style="color:#E1E4E8">    mean_sq </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> v.square().mean(</span></span>
+<span class="line"><span style="color:#FFAB70">        dim</span><span style="color:#F97583">=-</span><span style="color:#79B8FF">1</span><span style="color:#E1E4E8">, </span><span style="color:#FFAB70">keepdim</span><span style="color:#F97583">=</span><span style="color:#79B8FF">True</span></span>
+<span class="line"><span style="color:#E1E4E8">    )</span></span>
+<span class="line"><span style="color:#E1E4E8">    inv </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> torch.rsqrt(mean_sq </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> eps)</span></span>
+<span class="line"><span style="color:#E1E4E8">    y </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> v </span><span style="color:#F97583">*</span><span style="color:#E1E4E8"> inv </span><span style="color:#F97583">*</span><span style="color:#E1E4E8"> w.float()</span></span>
+<span class="line"><span style="color:#F97583">    return</span><span style="color:#E1E4E8"> y.to(x.dtype), z</span></span></code></pre>
+<p>融合算子直接更新两个输入。调用结束后，<code>residual</code> 保存加法结果 z，<code>x</code> 保存归一化并乘上权重的结果 y。两份结果都要保留，所以内核在单独的缓冲区里计算平方和，写回残差时仍能取到原来的 z。</p>
+<h2 id="2-内核选择与任务划分">2. 内核选择与任务划分</h2>
+<h3 id="21-专用内核的适用范围">2.1 专用内核的适用范围</h3>
+<p>Host 侧先检查三个张量的形状、类型和设备。输入合法后，<code>CanRunKernel</code> 再检查内存是否连续、数据类型是否为 FP16，以及行宽 H 是否为 <strong>1024、1536、2048 或 4096</strong>。三个条件都满足时，程序调用 Ascend C 内核。</p>
+<p>其余合法输入由 PyTorch 的 ATen 算子分步处理。例如 H = 8192 时，先原地更新残差，再转为 FP32，依次计算平方均值、平方根的倒数和加权结果，最后转回输入类型并写回 <code>x</code>。</p>
+<h3 id="22-按完整行分配计算任务">2.2 按完整行分配计算任务</h3>
+<p>RMSNorm 只在行内求和。把一行交给同一个计算块处理，就能在块内得到完整的平方和。Host 先确定启动多少个计算块，再把连续的行分给各块。行数除不尽时，排在前面的块各多分一行。</p>
+<p>代码把单个输入张量每批搬运的目标大小定为 16 KiB。FP16 的一行占 2H 字节，因此每批行数为 <code>ceil(16384 / (2H))</code>。Host 用总行数除以每批行数，向下取整，再根据可用的向量核数限制启动块数，至少启动一个块。</p>
+<p>以 <strong>256 × 1024</strong> 为例，一行占 2 KiB，一批正好 8 行。性能记录中的 <code>Block Dim</code> 为 32，每个计算块分到 8 行，搬一批就能算完。</p>
+<p>行数增加到 <strong>512</strong> 时，记录中的 <code>Block Dim</code> 为 48。512 除以 48 得 10 余 32，所以前 32 个块各处理 11 行，后 16 个块各处理 10 行。每块都要搬两批，第二批只搬剩下的行。</p>
 <figure class="article-figure timing-figure">
-  <div class="timing-group">
-    <strong>FP16 · 256 × 1024</strong>
-    <div class="timing-row">
-      <span>PyTorch</span>
-      <span class="timing-track" aria-hidden="true"><i class="timing-ref" style="width: 100%"></i></span>
-      <span>87.801 μs</span>
+  <div style="display:grid;grid-template-columns:5.4em 1fr;gap:.75em .5em;align-items:center;font-size:clamp(.78rem,2vw,.94rem);font-variant-numeric:tabular-nums">
+    <span>块 0 至 31</span>
+    <div style="display:grid;grid-template-columns:8fr 3fr;gap:2px;text-align:center;line-height:2.5">
+      <span style="background:#1d5b4b;color:white">8 行</span><span style="background:#e4c8a8;color:#382717">3 行</span>
     </div>
-    <div class="timing-row">
-      <span>融合算子</span>
-      <span class="timing-track" aria-hidden="true"><i class="timing-opt" style="width: 19.235%"></i></span>
-      <span>16.888 μs</span>
+    <span>块 32 至 47</span>
+    <div style="display:grid;grid-template-columns:8fr 2fr 1fr;gap:2px;text-align:center;line-height:2.5">
+      <span style="background:#1d5b4b;color:white">8 行</span><span style="background:#e4c8a8;color:#382717">2 行</span>
     </div>
   </div>
+  <figcaption>图 1　512 × 1024 输入的分块方式。绿色是第一批，浅棕色是第二批。两组共处理 32 × 11 + 16 × 10 = 512 行。</figcaption>
+</figure>
+<h2 id="3-ascend-c-内核实现">3. Ascend C 内核实现</h2>
+<h3 id="31-权重复用与双缓冲">3.1 权重复用与双缓冲</h3>
+<p>同一列的权重对所有行都相同。每个计算块在初始化时把整条 <code>weight</code> 从全局内存（GM）搬到片上缓冲区（UB），处理后续各行时重复使用。以 H = 1024 为例，每个块只需搬入一次 2 KiB 的权重。</p>
+<p><code>x</code> 和 <code>residual</code> 的输入、输出队列深度都为 2。主循环把搬入、计算和写回错开，第 t 轮搬入第 t 批，计算上一批，写回上上批。以图 1 中的第 0 个计算块为例，循环执行四轮。</p>
+<div class="timing-table" role="region" aria-label="第 0 个计算块两批数据的处理顺序" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>循环轮次</th><th>搬入</th><th>计算</th><th>写回</th></tr></thead><tbody><tr><td>0</td><td>前 8 行</td><td></td><td></td></tr><tr><td>1</td><td>后 3 行</td><td>前 8 行</td><td></td></tr><tr><td>2</td><td></td><td>后 3 行</td><td>前 8 行</td></tr><tr><td>3</td><td></td><td></td><td>后 3 行</td></tr></tbody></table>
+</div>
+<p>这张表给出的是代码调度顺序。256 × 1024 的每个块只有一批数据，搬入、计算和写回依次执行，这组结果无法用来衡量双缓冲对多批处理的收益。</p>
+<h3 id="32-行内归约与混合精度">3.2 行内归约与混合精度</h3>
+<p>内核先用 FP16 相加，得到要写回的残差。接着把这一行转成 FP32，逐元素平方后用 <code>ReduceSum</code> 求和。每行只算一次均方根的倒数，再用向量指令 <code>Muls</code> 将整行乘以这个标量。</p>
+<p>下面是单行计算的主要步骤，省略了队列操作和地址偏移。</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0"><code><span class="line"><span style="color:#B392F0">Add</span><span style="color:#E1E4E8">(z, x, residual, H);</span></span>
+<span class="line"><span style="color:#B392F0">Cast</span><span style="color:#E1E4E8">(v, z, </span><span style="color:#B392F0">RoundMode</span><span style="color:#E1E4E8">::CAST_NONE, H);</span></span>
+<span class="line"><span style="color:#B392F0">Mul</span><span style="color:#E1E4E8">(squares, v, v, H);</span></span>
+<span class="line"><span style="color:#B392F0">ReduceSum</span><span style="color:#E1E4E8">(sum, squares, tmp, H);</span></span>
+<span class="line"><span style="color:#B392F0">PipeBarrier</span><span style="color:#E1E4E8">&#x3C;</span><span style="color:#B392F0">PIPE_V</span><span style="color:#E1E4E8">>();</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F97583">float</span><span style="color:#E1E4E8"> meanSq </span><span style="color:#F97583">=</span><span style="color:#E1E4E8"> sum.</span><span style="color:#B392F0">GetValue</span><span style="color:#E1E4E8">(</span><span style="color:#79B8FF">0</span><span style="color:#E1E4E8">) </span><span style="color:#F97583">/</span><span style="color:#E1E4E8"> H;</span></span>
+<span class="line"><span style="color:#F97583">float</span><span style="color:#E1E4E8"> rms </span><span style="color:#F97583">=</span><span style="color:#B392F0"> sqrt</span><span style="color:#E1E4E8">(meanSq </span><span style="color:#F97583">+</span><span style="color:#E1E4E8"> eps);</span></span>
+<span class="line"><span style="color:#B392F0">Muls</span><span style="color:#E1E4E8">(v, v, </span><span style="color:#79B8FF">1.0</span><span style="color:#F97583">f</span><span style="color:#F97583"> /</span><span style="color:#E1E4E8"> rms, H);</span></span>
+<span class="line"><span style="color:#B392F0">Cast</span><span style="color:#E1E4E8">(y, v, </span><span style="color:#B392F0">RoundMode</span><span style="color:#E1E4E8">::CAST_ROUND, H);</span></span>
+<span class="line"><span style="color:#B392F0">Mul</span><span style="color:#E1E4E8">(y, y, weight, H);</span></span></code></pre>
+<p>这里有一处精度差别。专用内核先把归一化结果舍入到 FP16，再乘 FP16 权重。第 1 节的参考实现用 FP32 乘完权重，最后才转回 FP16。</p>
+<h2 id="4-性能测试">4. 性能测试</h2>
+<h3 id="41-测试方法">4.1 测试方法</h3>
+<p>两种实现都在同一台昇腾 910B 上运行。测试环境为 CANN 8.5.0 和 torch_npu 2.7.1.post2。对照组用 PyTorch 在 NPU 上分步计算到 FP32 加权乘法为止，优化版还会把结果转回 FP16 并原地写回。下表的加速比只比较这两段测试代码。</p>
+<p>每组输入预热 5 步，再采集 5 步。脚本将 <code>op_statistic.csv</code> 中各算子的总耗时相加后除以 5，得到每步算子总耗时。这个数不包含主机调度和算子之间的等待时间。</p>
+<p>由于融合算子会改写输入，两组测试每步开始前都用 <code>clone()</code> 复制 <code>x</code> 和 <code>residual</code>。在 256 × 1024 这组记录中，5 次融合计算共用 35.141 μs，10 次 <code>TensorMove</code> 共用 49.301 μs。平均每步的 <strong>16.888 μs</strong> 中，融合内核占 7.028 μs，输入复制占 9.860 μs。</p>
+<h3 id="42-八组-fp16-输入的测试结果">4.2 八组 FP16 输入的测试结果</h3>
+<p>表中耗时单位为 μs，加速比为 PyTorch 耗时除以优化版耗时。带星号的三组在两边都计入了 <code>TensorMove</code>。其余五组的复制在 <code>trace_view.json</code> 中记作 <code>MEMCPY_ASYNC</code>，未计入表中。</p>
+<div class="timing-table" role="region" aria-label="八组 FP16 输入的每步算子总耗时和加速比" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>输入形状</th><th align="right">PyTorch</th><th align="right">优化版</th><th align="right">加速比</th></tr></thead><tbody><tr><td>128 × 1024</td><td align="right">69.693</td><td align="right">5.588</td><td align="right">12.47×</td></tr><tr><td>256 × 1024⁎</td><td align="right">87.801</td><td align="right">16.888</td><td align="right">5.20×</td></tr><tr><td>512 × 1024⁎</td><td align="right">97.418</td><td align="right">20.132</td><td align="right">4.84×</td></tr><tr><td>128 × 1536</td><td align="right">72.625</td><td align="right">5.952</td><td align="right">12.20×</td></tr><tr><td>256 × 1536⁎</td><td align="right">91.418</td><td align="right">18.544</td><td align="right">4.93×</td></tr><tr><td>64 × 2048</td><td align="right">59.653</td><td align="right">4.880</td><td align="right">12.22×</td></tr><tr><td>32 × 4096</td><td align="right">49.081</td><td align="right">4.544</td><td align="right">10.80×</td></tr><tr><td>16 × 8192</td><td align="right">43.181</td><td align="right">57.797</td><td align="right">0.75×</td></tr></tbody></table>
+</div>
+<p>八组输入中，有六组通过了精度测试，耗时也低于 PyTorch。<strong>512 × 1024</strong> 的加速比为 4.84，但精度未达标。<strong>16 × 8192</strong> 通过了精度测试，耗时比 PyTorch 长。</p>
+<h3 id="43-相同元素数下的行宽差异">4.3 相同元素数下的行宽差异</h3>
+<p>表中有四组输入都包含 131,072 个元素，计时也都不含异步复制。图 2 按行宽从小到大列出优化版的耗时。</p>
+<figure class="article-figure timing-figure">
   <div class="timing-group">
-    <strong>FP16 · 16 × 8192</strong>
+    <strong>每步算子总耗时（μs）</strong>
     <div class="timing-row">
-      <span>PyTorch</span>
-      <span class="timing-track" aria-hidden="true"><i class="timing-ref" style="width: 49.181%"></i></span>
-      <span>43.181 μs</span>
+      <span style="width:6em">128 × 1024</span>
+      <span class="timing-track" aria-hidden="true"><i class="timing-opt" style="width:9.313%"></i></span>
+      <span>5.588 μs</span>
     </div>
     <div class="timing-row">
-      <span>通用实现</span>
-      <span class="timing-track" aria-hidden="true"><i class="timing-opt" style="width: 65.827%"></i></span>
+      <span style="width:6em">64 × 2048</span>
+      <span class="timing-track" aria-hidden="true"><i class="timing-opt" style="width:8.133%"></i></span>
+      <span>4.880 μs</span>
+    </div>
+    <div class="timing-row">
+      <span style="width:6em">32 × 4096</span>
+      <span class="timing-track" aria-hidden="true"><i class="timing-opt" style="width:7.573%"></i></span>
+      <span>4.544 μs</span>
+    </div>
+    <div class="timing-row">
+      <span style="width:6em">16 × 8192</span>
+      <span class="timing-track" aria-hidden="true"><i class="timing-ref" style="width:96.328%"></i></span>
       <span>57.797 μs</span>
     </div>
   </div>
-  <figcaption>图中是每步 NPU 算子的总耗时。第一组计入了输入复制，第二组的异步复制另有记录。</figcaption>
+  <figcaption>图 2　绿色为 Ascend C 专用内核，棕色为 ATen 通用实现。四组采用相同的时间刻度，横条满宽代表 60 μs。</figcaption>
 </figure>
-<p>把输入换成图里的第二组 <code>16 × 8192</code>，元素总数少了一半，我们这版代码反倒用了 57.797 微秒，比 PyTorch 的 43.181 微秒慢了约 15 微秒。</p>
-<p>这次在性能记录里找不到前面那行融合算子了。原因在调用之前的判断里。专用内核只支持 1024、1536、2048 和 4096 这四种行宽，碰上 8192，程序就改用通用实现。这是八组测试里唯一比 PyTorch 慢的一组。另有一组 <code>512 × 1024</code> 虽然快了，输出的最大相对误差却到了 1.03%，超过了测试允许的 0.98%。</p>
-<p>再找那十次复制，算子表里也没了。两次测试用的是同一个脚本，开头的两行 <code>clone()</code> 明明还在，复制的时间去了哪里？</p>
-<p>第一组的复制在 <code>op_statistic.csv</code> 里记作 <code>TensorMove</code>。第二组用的是异步复制，要到 <code>trace_view.json</code> 的时间线上找 <code>MEMCPY_ASYNC</code>。脚本求和时只读了前一份文件，所以第一组的 16.888 微秒里算上了复制，第二组的 57.797 微秒里却没算。这也是为什么单看这张表，算不出从传入数据到拿到结果一共等了多久。</p>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2027 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html> 
+<p>前三组的 <code>Block Dim</code> 都是 16。行宽从 1024 增加到 2048、4096 时，每个计算块负责的行数从 8 减少到 4、2。三组每块都处理 8192 个元素，单个输入恰好占 16 KiB，每步只调用一次融合内核。</p>
+<p>行宽增至 8192 后，<code>CanRunKernel</code> 返回假，程序改用通用实现。性能记录中每步有 3 次乘法、3 次类型转换、2 次加法、1 次均值归约和 1 次平方根倒数计算。每步合计 57.797 μs，比同形状的 PyTorch 对照组多 14.616 μs。</p>
+<h2 id="5-精度验证">5. 精度验证</h2>
+<p>我们另外测了 22 组常规输入和 10 组边界输入，分别检查归一化输出和更新后的残差。脚本对每个元素计算相对误差，分母为参考值的绝对值加 10⁻⁷。FP16 用例要求平均相对误差小于 2⁻¹⁰，最大相对误差小于这个阈值的 10 倍。</p>
+<p>32 组中有 31 组通过。下表列出行宽为 1024 的三组归一化输出，数值用百分比表示。</p>
+<div class="timing-table" role="region" aria-label="行宽为 1024 的三组归一化输出与精度上限" tabindex="0">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>输入形状</th><th align="right">平均相对误差</th><th align="right">最大相对误差</th></tr></thead><tbody><tr><td>128 × 1024</td><td align="right">0.01757%</td><td align="right">0.09766%</td></tr><tr><td>256 × 1024</td><td align="right">0.01761%</td><td align="right">0.86975%</td></tr><tr><td>512 × 1024</td><td align="right">0.01768%</td><td align="right"><strong>1.03073%</strong></td></tr><tr><td>通过上限</td><td align="right">0.09766%</td><td align="right">0.97656%</td></tr></tbody></table>
+</div>
+<p>512 × 1024 的平均相对误差与前两组接近，最大相对误差超过了上限。现有记录没有保留误差最大的元素及其位置。要检查舍入顺序的影响，下一步可以固定一组能复现超限的输入，让内核在 FP32 下乘完权重再转回 FP16，逐元素对比两个版本的输出。</p>  </div> <nav class="end-nav" aria-label="阅读更多" data-astro-cid-gjtny2mx> <a class="more" href="/blog/" data-astro-cid-gjtny2mx><svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M20 12H4m7-7-7 7 7 7"></path> </svg> 全部文章</a> <a class="more" href="/projects/" data-astro-cid-gjtny2mx>浏览项目 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M4 12h16m-7-7 7 7-7 7"></path> </svg></a> </nav> </article>  </main> </div> <footer class="site-footer"> <span>© 2027 李垚璐</span> <a href="mailto:maobai@mail.nwpu.edu.cn">maobai@mail.nwpu.edu.cn</a> <nav aria-label="页脚链接"> <a href="#top">回到顶部 <svg class="mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 20V4m-7 7 7-7 7 7"></path> </svg></a> </nav> </footer> </body></html> 
